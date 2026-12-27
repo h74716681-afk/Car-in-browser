@@ -47,3 +47,8 @@ test("starter car cannot be sold and save data is sanitized", () => {
   assert.deepEqual(state.ownedCars, ["redline-r"]);
   assert.equal(sellCar(state, "redline-r"), 0);
 });
+
+test("career can save the fully completed 100th mission", () => {
+  const state = createCareerState({ missionIndex: 100, money: 500 });
+  assert.equal(state.missionIndex, 100);
+});
