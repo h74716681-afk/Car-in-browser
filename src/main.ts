@@ -178,6 +178,7 @@ async function boot(){
  // Smaller inner-city connectors join the central blocks without leaving disconnected road stubs.
  
  road(0,110,1500,18);road(0,-110,1500,18);road(110,0,18,1500);road(-110,0,18,1500);
+ road(165,137,18,54); // Dealership access lane from the central avenue.
  // Chrome Motors showroom, forecourt and eight visible display cars.
  const dealershipGroup=new THREE.Group();dealershipGroup.position.set(165,0,190);
  const showroomBase=new THREE.Mesh(new THREE.BoxGeometry(38,.7,30),new THREE.MeshStandardMaterial({color:0x252f38,metalness:.45,roughness:.42}));showroomBase.position.y=.35;showroomBase.receiveShadow=true;dealershipGroup.add(showroomBase);
