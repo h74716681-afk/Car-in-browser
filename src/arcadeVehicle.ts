@@ -81,10 +81,9 @@ export class ArcadeVehicleController {
     for(let i=0;i<4;i++){
       const hit=hits[i], a=WHEEL_ANCHORS[i]; if(!hit)continue;
       const wheelVelocity=add(lin,cross(ang,{x:hit.point.x-p.x,y:hit.point.y-p.y,z:hit.point.z-p.z}));
-      const suspensionVelocity=dot(wheelVelocity,up);
       const compressionVelocity=(hit.compression-this.previousCompression[i])/Math.max(dt,1e-4);
       this.previousCompression[i]=hit.compression;
-      const spring=calculateSuspensionForce(hit.compression,compressionVelocity,SPRING_RATE,DAMPER_RATE,28000);
+      const spring=2800+calculateSuspensionForce(hit.compression,compressionVelocity,SPRING_RATE,DAMPER_RATE,28000);
       const normalForce=Math.max(0,spring+anti[i]);
       if(normalForce>0)this.body.addForceAtPoint(scale(up,normalForce),hit.point,true);
       const isInner=input.steering>=0?!a.left:a.left;
