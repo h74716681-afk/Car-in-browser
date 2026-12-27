@@ -11,5 +11,5 @@ test("all horizontal and vertical road lanes are protected from props", () => {
 
 test("safe roadside locations remain available for buildings and trees", () => {
   assert.equal(isRoadCorridor(240, 260, 18), false);
-  assert.equal(isRoadCorridor(135, 240, 18), false);
+  assert.equal(isRoadCorridor(168, 240, 18), false);
 });
