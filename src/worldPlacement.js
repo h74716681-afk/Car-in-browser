@@ -1,0 +1,6 @@
+const ROAD_CENTRES = [0, 110, -110];
+export function isRoadCorridor(x, z, clearance = 18, halfWidth = 9) {
+  const nearRoadX = Math.min(...ROAD_CENTRES.map(center => Math.abs(x - center)));
+  const nearRoadZ = Math.min(...ROAD_CENTRES.map(center => Math.abs(z - center)));
+  return nearRoadX < halfWidth + clearance || nearRoadZ < halfWidth + clearance;
+}

@@ -5,12 +5,12 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
  * Positive yaw rotates the game's +Z forward vector toward +X (right).
  */
 export function getSteeringState(steerInput, forwardSpeed, currentWheelAngle = null) {
-  const speedRatio = clamp(Math.abs(forwardSpeed) / 38, 0, 1);
-  const maxWheelAngle = 0.55 - 0.34 * speedRatio;
+  const speedRatio = clamp(Math.abs(forwardSpeed) / 42, 0, 1);
+  const maxWheelAngle = 0.62 - 0.40 * speedRatio;
   const wheelAngle = clamp(steerInput, -1, 1) * maxWheelAngle;
   const appliedAngle = currentWheelAngle === null ? wheelAngle : currentWheelAngle;
   const yawRate = clamp(
-    forwardSpeed * Math.tan(appliedAngle) / 2.75 * 0.42,
+    forwardSpeed * Math.tan(appliedAngle) / 2.75 * 0.52,
     -1.2,
     1.2
   );
@@ -32,7 +32,7 @@ export function applyBrakeAndGrip(forwardSpeed, lateralSpeed, serviceBrake, hand
     nextForward = Math.sign(forwardSpeed) * Math.max(0, Math.abs(forwardSpeed) - handbrakeDrag);
   }
 
-  const lateralGrip = handbrake ? 1.0 : 11.5;
+  const lateralGrip = handbrake ? 0.35 : 11.5;
   const nextLateral = lateralSpeed * Math.max(0, 1 - lateralGrip * step);
   return { forwardSpeed: nextForward, lateralSpeed: nextLateral };
 }
