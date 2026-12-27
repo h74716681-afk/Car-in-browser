@@ -19,7 +19,7 @@ import { createProceduralSurfaceMaps, createProceduralAtlas } from "./procedural
 import { getCameraShake } from "./cameraEffects.js";
 import { EngineAudio } from "./audioEngine.js";
 import { getGraphicsPreset } from "./graphicsSettings.js";
-import { CAR_CATALOG, MISSIONS, createCareerState, getCurrentMission, tickCareer, claimMission, buyCar, sellCar, selectCar } from "./career.js";
+import { CAR_CATALOG, MISSIONS, createCareerState, getCurrentMission, tickCareer, acceptMission, claimMission, buyCar, sellCar, selectCar } from "./career.js";
 import "./style.css";
 
 const mount=document.querySelector<HTMLDivElement>("#game")!;
@@ -36,6 +36,23 @@ const shadowsToggle=document.querySelector<HTMLInputElement>("#shadows-toggle")!
 const fpsCounter=document.querySelector<HTMLElement>("#fps-counter")!;
 const minimap=document.querySelector<HTMLCanvasElement>("#minimap")!;
 const mapContext=minimap.getContext("2d")!;
+const mapButton=document.querySelector<HTMLButtonElement>("#map-button")!;
+const mapPanel=document.querySelector<HTMLElement>("#world-map-panel")!;
+const worldMap=document.querySelector<HTMLCanvasElement>("#world-map")!;
+const worldMapContext=worldMap.getContext("2d")!;
+const mapClose=document.querySelector<HTMLButtonElement>("#map-close")!;
+const interactionButton=document.querySelector<HTMLButtonElement>("#world-interaction")!;
+const dealershipPanel=document.querySelector<HTMLElement>("#dealership-panel")!;
+const dealershipClose=document.querySelector<HTMLButtonElement>("#dealership-close")!;
+const dealershipCars=document.querySelector<HTMLElement>("#dealership-cars")!;
+const dealerMoney=document.querySelector<HTMLElement>("#dealer-money")!;
+const missionPanel=document.querySelector<HTMLElement>("#mission-panel")!;
+const missionClose=document.querySelector<HTMLButtonElement>("#mission-close")!;
+const missionContactName=document.querySelector<HTMLElement>("#mission-contact-name")!;
+const missionContactRole=document.querySelector<HTMLElement>("#mission-contact-role")!;
+const missionContactIntro=document.querySelector<HTMLElement>("#mission-contact-intro")!;
+const missionContactStatus=document.querySelector<HTMLElement>("#mission-contact-status")!;
+const contactReward=document.querySelector<HTMLElement>("#contact-reward")!;
 const renderDistanceInput=document.querySelector<HTMLInputElement>("#render-distance")!;
 const renderDistanceValue=document.querySelector<HTMLOutputElement>("#render-distance-value")!;
 const careerButton=document.querySelector<HTMLButtonElement>("#career-button")!;
@@ -57,6 +74,11 @@ const garageCarInfo=document.querySelector<HTMLElement>("#garage-car-info")!;
 const careerCompleted=document.querySelector<HTMLElement>("#career-completed")!;
 const careerDistance=document.querySelector<HTMLElement>("#career-distance")!;
 const careerBestSpeed=document.querySelector<HTMLElement>("#career-best-speed")!;
+const careerMissionStatus=document.querySelector<HTMLElement>("#career-mission-status")!;
+const missionGivers=[{name:"MAYA",role:"DRIFT SPECIALIST",x:-280,z:140,description:"Maya runs the west-side drift crew. Bring clean slides and controlled speed."},{name:"REX",role:"STREET RACE ORGANISER",x:320,z:140,description:"Rex knows every fast road in the city. His jobs test speed and control."},{name:"ISHA",role:"DELIVERY CONTRACTOR",x:-280,z:-140,description:"Isha pays for long-distance driving and reliable deliveries."},{name:"KABIR",role:"TIME-TRIAL COACH",x:320,z:-140,description:"Kabir trains drivers to keep moving and hit every target."},{name:"ZOYA",role:"ELITE MOTOR CLUB",x:580,z:140,description:"Zoya handles the advanced jobs. Earn your way into the elite crew."}];
+let activeMissionGiverIndex=-1;
+let nearbyInteraction:{type:"dealership"}|{type:"mission";index:number}|null=null;
+let mapOpen=false;
 
 async function boot(){
  let savedCareer=null;try{savedCareer=JSON.parse(localStorage.getItem("motorverse-career")||"null");}catch{savedCareer=null;}
@@ -66,6 +88,7 @@ async function boot(){
  const persistCareer=()=>localStorage.setItem("motorverse-career",JSON.stringify(career));
  function updateCareerUI(){
    careerMoney.textContent="₹"+career.money.toLocaleString("en-IN");
+   dealerMoney.textContent=careerMoney.textContent;
    const mission=MISSIONS[career.missionIndex];
    if(mission){
      missionCount.textContent=String(mission.id).padStart(2,"0")+" / 100";
@@ -76,23 +99,24 @@ async function boot(){
      missionProgress.textContent=progress.toFixed(mission.type==="distance"||mission.type==="speed"?0:1)+" / "+mission.target+" "+unit;
      missionProgressBar.style.width=(Math.min(1,progress/mission.target)*100)+"%";
      missionReward.textContent="REWARD ₹"+mission.reward.toLocaleString("en-IN");
-     missionClaimButton.disabled=!career.missionComplete;
-     missionClaimButton.textContent=career.missionComplete?"CLAIM ₹"+mission.reward.toLocaleString("en-IN"):"MISSION IN PROGRESS";
+     contactReward.textContent="₹"+mission.reward.toLocaleString("en-IN");
+     careerMissionStatus.textContent=career.missionAccepted?"Mission active: "+mission.title+(career.missionComplete?" · Return to your contact to claim.":" · Progress "+Math.round(progress)+"/"+mission.target):"Visit "+missionGivers[Math.min(4,Math.floor(career.missionIndex/20))].name+" to accept your next mission.";
    }else{
-     missionCount.textContent="100 / 100";missionTitle.textContent="CAREER COMPLETE";missionDescription.textContent="You cleared every current mission. Keep driving and building your garage.";missionProgress.textContent="100 missions cleared";missionProgressBar.style.width="100%";missionReward.textContent="ALL REWARDS CLAIMED";missionClaimButton.disabled=true;missionClaimButton.textContent="CAREER COMPLETE";
+     missionCount.textContent="100 / 100";missionTitle.textContent="CAREER COMPLETE";missionDescription.textContent="You cleared every current mission.";missionProgress.textContent="100 missions cleared";missionProgressBar.style.width="100%";missionReward.textContent="ALL REWARDS CLAIMED";contactReward.textContent="COMPLETE";careerMissionStatus.textContent="All 100 missions completed.";
    }
    const owned=new Set(career.ownedCars);
    garageSelect.innerHTML=CAR_CATALOG.map(car=>'<option value="'+car.id+'">'+car.name+' · '+(owned.has(car.id)?"OWNED":"₹"+car.price.toLocaleString("en-IN"))+'</option>').join("");
    garageSelect.value=selectedGarageCarId;
    const selected=CAR_CATALOG.find(car=>car.id===selectedGarageCarId)||CAR_CATALOG[0];
    const isOwned=owned.has(selected.id);
-   garageCarInfo.textContent=selected.className+" · POWER "+Math.round(selected.power*100)+" · GRIP "+Math.round(selected.grip*100)+" · HANDLING "+Math.round(selected.handling*100);
+   garageCarInfo.textContent=selected.name+" · "+selected.className+"\nPRICE ₹"+selected.price.toLocaleString("en-IN")+" · "+(isOwned?"OWNED":"NOT OWNED")+"\nPOWER "+Math.round(selected.power*100)+"/150 · GRIP "+Math.round(selected.grip*100)+"/140 · HANDLING "+Math.round(selected.handling*100)+"/135";
    carBuyButton.textContent=isOwned?(career.selectedCarId===selected.id?"CURRENT CAR":"SELECT CAR"):"BUY ₹"+selected.price.toLocaleString("en-IN");
    carBuyButton.disabled=!isOwned&&career.money<selected.price;
    carSellButton.disabled=!isOwned||selected.id===CAR_CATALOG[0].id;
    careerCompleted.textContent=career.completedMissions.length+" / 100";
    careerDistance.textContent=(career.totalDistance/1000).toFixed(1)+" km";
    careerBestSpeed.textContent=Math.round(career.bestSpeed)+" km/h";
+   dealershipCars.innerHTML=CAR_CATALOG.map(car=>{const own=owned.has(car.id);return '<button type="button" class="dealer-car-card '+(car.id===selectedGarageCarId?"selected":"")+'" data-car-id="'+car.id+'" style="--paint:'+car.paintColor+'"><div class="dealer-car-swatch"></div><small>'+car.className+'</small><strong>'+car.name+'</strong><div class="dealer-price">'+(car.price===0?"FREE":"₹"+car.price.toLocaleString("en-IN"))+'</div><div class="dealer-stats">POWER '+Math.round(car.power*100)+' · GRIP '+Math.round(car.grip*100)+'<br>HANDLING '+Math.round(car.handling*100)+'</div><div class="dealer-owned">'+(own?(career.selectedCarId===car.id?"CURRENTLY DRIVING":"OWNED"):"LOCKED · BUY TO OWN")+'</div></button>';}).join("");
  }
  careerButton.addEventListener("click",()=>{careerPanel.hidden=!careerPanel.hidden;settingsPanel.hidden=true;});
  careerClose.addEventListener("click",()=>{careerPanel.hidden=true;});
