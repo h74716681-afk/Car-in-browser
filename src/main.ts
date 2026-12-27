@@ -108,7 +108,7 @@ async function boot(){
  type WorldChunkData={
    key:string;centerX:number;centerZ:number;group:THREE.Group;
    buildings:Array<Array<{x:number;z:number;h:number;w:number;d:number}>>;
-   windowFrames:THREE.Matrix4[];windowGlass:THREE.Matrix4[];roofMatrices:THREE.Matrix4[];hvacMatrices:THREE.Matrix4[];
+   windowFrames:THREE.Matrix4[];windowGlass:THREE.Matrix4[];roofMatrices:THREE.Matrix4[];hvacMatrices:THREE.Matrix4[];detailObjects:THREE.Object3D[];
    trees:Array<{x:number;z:number}>;
  };
  const CHUNK_SIZE=480;
@@ -118,7 +118,7 @@ async function boot(){
    const cx=Math.floor(x/CHUNK_SIZE),cz=Math.floor(z/CHUNK_SIZE);
    const group=new THREE.Group();group.name="world-chunk-"+key;
    chunk={key,centerX:cx*CHUNK_SIZE+CHUNK_SIZE/2,centerZ:cz*CHUNK_SIZE+CHUNK_SIZE/2,group,
-     buildings:mats.map(()=>[]),windowFrames:[],windowGlass:[],roofMatrices:[],hvacMatrices:[],trees:[]};
+     buildings:mats.map(()=>[]),windowFrames:[],windowGlass:[],roofMatrices:[],hvacMatrices:[],detailObjects:[],trees:[]};
    worldChunks.set(key,chunk);scene.add(group);return chunk;
  }
  const buildingGroups=mats.map(()=>[] as Array<{x:number;z:number;h:number;w:number;d:number}>);
@@ -161,10 +161,10 @@ async function boot(){
  const roofGeometry=new THREE.BoxGeometry(1,1,1);const roofMaterial=new THREE.MeshStandardMaterial({color:0x424d55,roughness:.8});
  const hvacGeometry=new THREE.BoxGeometry(1,1,1);const hvacMaterial=new THREE.MeshStandardMaterial({color:0x78858b,metalness:.45,roughness:.62});
  for(const chunk of worldChunks.values()){
-   if(chunk.windowFrames.length){const batch=new THREE.InstancedMesh(frameGeometry,frameMaterial,chunk.windowFrames.length);chunk.windowFrames.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.castShadow=true;chunk.group.add(batch);}
-   if(chunk.windowGlass.length){const batch=new THREE.InstancedMesh(glassGeometry,glassMaterial,chunk.windowGlass.length);chunk.windowGlass.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();chunk.group.add(batch);}
-   if(chunk.roofMatrices.length){const batch=new THREE.InstancedMesh(roofGeometry,roofMaterial,chunk.roofMatrices.length);chunk.roofMatrices.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.castShadow=true;chunk.group.add(batch);}
-   if(chunk.hvacMatrices.length){const batch=new THREE.InstancedMesh(hvacGeometry,hvacMaterial,chunk.hvacMatrices.length);chunk.hvacMatrices.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();chunk.group.add(batch);}
+   if(chunk.windowFrames.length){const batch=new THREE.InstancedMesh(frameGeometry,frameMaterial,chunk.windowFrames.length);chunk.windowFrames.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.castShadow=true;chunk.group.add(batch);chunk.detailObjects.push(batch);}
+   if(chunk.windowGlass.length){const batch=new THREE.InstancedMesh(glassGeometry,glassMaterial,chunk.windowGlass.length);chunk.windowGlass.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();chunk.group.add(batch);chunk.detailObjects.push(batch);}
+   if(chunk.roofMatrices.length){const batch=new THREE.InstancedMesh(roofGeometry,roofMaterial,chunk.roofMatrices.length);chunk.roofMatrices.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.castShadow=true;chunk.group.add(batch);chunk.detailObjects.push(batch);}
+   if(chunk.hvacMatrices.length){const batch=new THREE.InstancedMesh(hvacGeometry,hvacMaterial,chunk.hvacMatrices.length);chunk.hvacMatrices.forEach((matrix,i)=>batch.setMatrixAt(i,matrix));batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();chunk.group.add(batch);chunk.detailObjects.push(batch);}
  }
   const hillGeometry=new THREE.IcosahedronGeometry(1,2);const hillPos=hillGeometry.getAttribute("position") as THREE.BufferAttribute;for(let i=0;i<hillPos.count;i++){const x=hillPos.getX(i),y=hillPos.getY(i),z=hillPos.getZ(i);const n=Math.sin(x*7.1+z*4.3)*Math.cos(y*5.7-z*3.2);const k=1+n*.11;hillPos.setXYZ(i,x*k,y*k,z*k);}hillGeometry.computeVertexNormals();const hillMat=new THREE.MeshStandardMaterial({color:0x596b58,roughness:1,flatShading:true});const hills=new THREE.InstancedMesh(hillGeometry,hillMat,90);const hillDummy=new THREE.Object3D();for(let i=0;i<90;i++){const angle=random()*Math.PI*2;const radius=1050+random()*420;const height=70+random()*180;hillDummy.position.set(Math.cos(angle)*radius,height*.25,Math.sin(angle)*radius);hillDummy.scale.set(90+random()*180,height,90+random()*180);hillDummy.rotation.y=random()*Math.PI;hillDummy.updateMatrix();hills.setMatrixAt(i,hillDummy.matrix);}hills.instanceMatrix.needsUpdate=true;hills.castShadow=true;scene.add(hills);const treeMat=new THREE.MeshPhysicalMaterial({color:0x28543b,roughness:.82,transmission:.08,ior:1.33,thickness:.35,attenuationColor:new THREE.Color(0x477b3d),attenuationDistance:5});const trunkMat=new THREE.MeshStandardMaterial({color:0x574333});
  const trunkGeometry=new THREE.CylinderGeometry(.3,.45,3,8);const canopyGeometry=new THREE.SphereGeometry(2.8,10,8);quantizeGeometry(trunkGeometry);quantizeGeometry(canopyGeometry);
@@ -215,10 +215,13 @@ async function boot(){
    const cameraPoint={x:camera.position.x,z:camera.position.z};
    for(const chunk of worldChunks.values()){
      chunkSphere.center.set(chunk.centerX,35,chunk.centerZ);
+     const distance=Math.hypot(chunk.centerX-camera.position.x,chunk.centerZ-camera.position.z);
      const inRange=isChunkWithinRenderDistance(cameraPoint,{x:chunk.centerX,z:chunk.centerZ},CHUNK_SIZE,distanceLimit);
      const inView=worldFrustum.intersectsSphere(chunkSphere);
-     const nearby= Math.hypot(chunk.centerX-camera.position.x,chunk.centerZ-camera.position.z)<CHUNK_SIZE*.72;
+     const nearby=distance<CHUNK_SIZE*.72;
      chunk.group.visible=inRange&&(inView||nearby);
+     const facadeDetailVisible=distance<distanceLimit*.62;
+     for(const detail of chunk.detailObjects)detail.visible=facadeDetailVisible;
    }
  }
  const car=new THREE.Group();scene.add(car);const shadowPixels=new Uint8Array(64*64*4);for(let y=0;y<64;y++)for(let x=0;x<64;x++){const dx=(x-31.5)/31.5,dy=(y-31.5)/31.5;const a=Math.max(0,1-(dx*dx+dy*dy));const i=(y*64+x)*4;shadowPixels[i]=5;shadowPixels[i+1]=8;shadowPixels[i+2]=12;shadowPixels[i+3]=Math.round(a*a*105);}const contactTexture=new THREE.DataTexture(shadowPixels,64,64,THREE.RGBAFormat);contactTexture.needsUpdate=true;const contactShadow=new THREE.Mesh(new THREE.PlaneGeometry(3.5,5.4),new THREE.MeshBasicMaterial({map:contactTexture,transparent:true,depthWrite:false,toneMapped:false}));contactShadow.rotation.x=-Math.PI/2;contactShadow.position.y=.025;contactShadow.renderOrder=1;car.add(contactShadow);
