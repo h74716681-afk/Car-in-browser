@@ -28,7 +28,7 @@ export function clampFrictionCircle(longitudinalForce, lateralForce, maxGrip) {
 }
 
 export function getWheelGrip(isRear, handbrake, baseGrip) {
-  return isRear && handbrake ? baseGrip * 0.32 : baseGrip;
+  return isRear && handbrake ? baseGrip * 0.12 : baseGrip;
 }
 
 export function calculateAntiRollForce(leftCompression, rightCompression, stiffness) {
