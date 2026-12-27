@@ -247,7 +247,7 @@ async function boot(){
  }
  const buildingGroups=mats.map(()=>[] as Array<{x:number;z:number;h:number;w:number;d:number}>);
  const buildingOccluders:Array<{x:number;y:number;z:number;width:number;height:number;depth:number}>=[];
- for(let x=-1350;x<=1350;x+=72)for(let z=-1350;z<=1350;z+=72){
+ for(let x=-1350;x<=1350;x+=90)for(let z=-1350;z<=1350;z+=90){
    if(Math.abs(x)<145&&Math.abs(z)<145||Math.hypot(x-165,z-190)<58||missionGivers.some(g=>Math.hypot(x-g.x,z-g.z)<24)||isRoadCorridor(x,z,22)||nearScenicRoad(x,z,28)||random()<.22)continue;
    const h=18+random()*92;const width=22+random()*22;const depth=22+random()*22;const materialIndex=Math.floor(random()*mats.length);
    buildingGroups[materialIndex].push({x,z,h,w:width,d:depth});
@@ -271,8 +271,8 @@ async function boot(){
      facadeDummy.position.set(x+offset.x,y,z+offset.z);facadeDummy.scale.set(1,1,1);facadeDummy.updateMatrix();chunk.windowGlass.push(facadeDummy.matrix.clone());
    };
    for(let floor=0;floor<floors;floor++){const y=2.4+floor*3.8;if(y>building.h-1.4)continue;
-     for(let x=-building.w/2+3;x<building.w/2-1;x+=4.5){addWindow(building.x+x,y,building.z+building.d/2+.07,0);addWindow(building.x+x,y,building.z-building.d/2-.07,Math.PI);}
-     for(let z=-building.d/2+3;z<building.d/2-1;z+=4.5){addWindow(building.x+building.w/2+.07,y,building.z+z,Math.PI/2);addWindow(building.x-building.w/2-.07,y,building.z+z,-Math.PI/2);}
+     for(let x=-building.w/2+3;x<building.w/2-1;x+=5.8){addWindow(building.x+x,y,building.z+building.d/2+.07,0);addWindow(building.x+x,y,building.z-building.d/2-.07,Math.PI);}
+     for(let z=-building.d/2+3;z<building.d/2-1;z+=5.8){addWindow(building.x+building.w/2+.07,y,building.z+z,Math.PI/2);addWindow(building.x-building.w/2-.07,y,building.z+z,-Math.PI/2);}
    }
    if(random()>.38){facadeDummy.position.set(building.x+(random()-.5)*building.w*.35,building.h+.9,building.z+(random()-.5)*building.d*.35);facadeDummy.scale.set(2.2,1.2,2.2);facadeDummy.rotation.set(0,0,0);facadeDummy.updateMatrix();chunk.hvacMatrices.push(facadeDummy.matrix.clone());}
  }
@@ -292,7 +292,7 @@ async function boot(){
  }
   const hillGeometry=new THREE.IcosahedronGeometry(1,2);const hillPos=hillGeometry.getAttribute("position") as THREE.BufferAttribute;for(let i=0;i<hillPos.count;i++){const x=hillPos.getX(i),y=hillPos.getY(i),z=hillPos.getZ(i);const n=Math.sin(x*7.1+z*4.3)*Math.cos(y*5.7-z*3.2);const k=1+n*.11;hillPos.setXYZ(i,x*k,y*k,z*k);}hillGeometry.computeVertexNormals();const hillMat=new THREE.MeshStandardMaterial({color:0x596b58,roughness:1,flatShading:true});const hills=new THREE.InstancedMesh(hillGeometry,hillMat,90);const hillDummy=new THREE.Object3D();for(let i=0;i<90;i++){const angle=random()*Math.PI*2;const radius=1050+random()*420;const height=70+random()*180;hillDummy.position.set(Math.cos(angle)*radius,height*.25,Math.sin(angle)*radius);hillDummy.scale.set(90+random()*180,height,90+random()*180);hillDummy.rotation.y=random()*Math.PI;hillDummy.updateMatrix();hills.setMatrixAt(i,hillDummy.matrix);}hills.instanceMatrix.needsUpdate=true;hills.castShadow=true;scene.add(hills);const treeMat=new THREE.MeshPhysicalMaterial({color:0x28543b,roughness:.82,transmission:.08,ior:1.33,thickness:.35,attenuationColor:new THREE.Color(0x477b3d),attenuationDistance:5});treeMat.onBeforeCompile=(shader)=>{shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\nuniform float uWindTime;uniform float uWindStrength;").replace("#include <begin_vertex>",`#include <begin_vertex>\nfloat windPhase=position.x*.035+position.z*.021+uWindTime*.9;transformed.x+=sin(windPhase)*max(position.y,0.0)*.075*uWindStrength;transformed.z+=cos(windPhase*.73)*max(position.y,0.0)*.035*uWindStrength;`);shader.uniforms.uWindTime=windUniforms.time;shader.uniforms.uWindStrength=windUniforms.strength;};treeMat.customProgramCacheKey=()=>"motorverse-wind-canopy-v1";const trunkMat=new THREE.MeshStandardMaterial({color:0x574333});
  const trunkGeometry=new THREE.CylinderGeometry(.3,.45,3,8);const canopyGeometry=new THREE.SphereGeometry(2.8,10,8);quantizeGeometry(trunkGeometry);quantizeGeometry(canopyGeometry);
- const treeScatter=poissonDiskSample(2700,2700,47,20261227,22);let placedTrees=0;for(const point of treeScatter){if(placedTrees>=1100)break;const x=point.x-1350,z=point.y-1350;if((Math.abs(x)<170&&Math.abs(z)<170)||isRoadCorridor(x,z,19)||nearScenicRoad(x,z,20))continue;getWorldChunk(x,z).trees.push({x,z});world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setTranslation(x,1.5,z).setFriction(.85),worldGeometryBody);placedTrees++;}
+ const treeScatter=poissonDiskSample(2700,2700,47,20261227,22);let placedTrees=0;for(const point of treeScatter){if(placedTrees>=700)break;const x=point.x-1350,z=point.y-1350;if((Math.abs(x)<170&&Math.abs(z)<170)||isRoadCorridor(x,z,19)||nearScenicRoad(x,z,20))continue;getWorldChunk(x,z).trees.push({x,z});world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setTranslation(x,1.5,z).setFriction(.85),worldGeometryBody);placedTrees++;}
  const treeShape=new THREE.Shape();treeShape.moveTo(0,1);treeShape.lineTo(-.58,.48);treeShape.lineTo(-.25,.48);treeShape.lineTo(-.82,.12);treeShape.lineTo(-.32,.12);treeShape.lineTo(-.95,-.2);treeShape.lineTo(.95,-.2);treeShape.lineTo(.32,.12);treeShape.lineTo(.82,.12);treeShape.lineTo(.25,.48);treeShape.lineTo(.58,.48);treeShape.closePath();
  const billboardGeometry=new THREE.ShapeGeometry(treeShape);
  const billboardMaterial=new THREE.MeshBasicMaterial({color:0x28543b,side:THREE.DoubleSide});
