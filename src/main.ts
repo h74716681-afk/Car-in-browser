@@ -364,7 +364,7 @@ async function boot(){
    const pending:Array<{cx:number;cz:number}>=[];
    for(let cx=-3;cx<=2;cx++)for(let cz=-3;cz<=2;cz++){
      const centerX=cx*CHUNK_SIZE+CHUNK_SIZE/2,centerZ=cz*CHUNK_SIZE+CHUNK_SIZE/2;
-     if(Math.hypot(centerX,centerZ)<=650)continue;
+     if(Math.hypot(centerX,centerZ)+CHUNK_SIZE*.72<=460)continue;
      pending.push({cx,cz});
    }
    let completed=0;
@@ -376,7 +376,7 @@ async function boot(){
      const chunk=getWorldChunk(next.cx*CHUNK_SIZE+CHUNK_SIZE/2,next.cz*CHUNK_SIZE+CHUNK_SIZE/2);
      const perMaterial=mats.map(()=>[] as Array<{x:number;z:number;h:number;w:number;d:number}>);
      for(let x=-1350;x<=1350;x+=90)for(let z=-1350;z<=1350;z+=90){
-       if(Math.floor(x/CHUNK_SIZE)!==next.cx||Math.floor(z/CHUNK_SIZE)!==next.cz)continue;
+       if(Math.floor(x/CHUNK_SIZE)!==next.cx||Math.floor(z/CHUNK_SIZE)!==next.cz||Math.hypot(x,z)<=460)continue;
        if(Math.abs(x)<145&&Math.abs(z)<145||Math.hypot(x-165,z-190)<58||missionGivers.some(g=>Math.hypot(x-g.x,z-g.z)<24)||isRoadCorridor(x,z,22)||nearScenicRoad(x,z,28)||random()<.22)continue;
        const height=18+random()*92,width=22+random()*22,depth=22+random()*22,materialIndex=Math.floor(random()*mats.length);
        const building={x,z,h:height,w:width,d:depth};perMaterial[materialIndex].push(building);chunk.buildings[materialIndex].push(building);
@@ -392,7 +392,7 @@ async function boot(){
      // A modest local tree batch is cheaper than preparing the entire forest before play.
      for(let attempt=0;attempt<18;attempt++){
        const x=next.cx*CHUNK_SIZE+random()*CHUNK_SIZE,z=next.cz*CHUNK_SIZE+random()*CHUNK_SIZE;
-       if(x< -1350||x>1350||z< -1350||z>1350||isRoadCorridor(x,z,19)||nearScenicRoad(x,z,20))continue;
+       if(x< -1350||x>1350||z< -1350||z>1350||Math.hypot(x,z)<=420||isRoadCorridor(x,z,19)||nearScenicRoad(x,z,20))continue;
        chunk.trees.push({x,z});
        world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setTranslation(x,1.5,z).setFriction(.85),worldGeometryBody);
      }
