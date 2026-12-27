@@ -32,7 +32,7 @@ test("friction circle clamps combined tyre force magnitude", () => {
 test("handbrake lowers rear tyre grip but leaves front grip unchanged", () => {
   assert.equal(getWheelGrip(false, true, 1), 1);
   assert.equal(getWheelGrip(true, false, 1), 1);
-  assert.ok(getWheelGrip(true, true, 1) < 0.4);
+  assert.equal(getWheelGrip(true, true, 1), 0.12);
 });
 
 test("anti-roll forces are equal and opposite for axle sides", () => {

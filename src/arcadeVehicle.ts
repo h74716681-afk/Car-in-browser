@@ -32,10 +32,10 @@ const RAY_LENGTH = REST_LENGTH + MAX_TRAVEL + 0.18;
 const SPRING_RATE = 17500;
 const DAMPER_RATE = 2100;
 const ANTI_ROLL = 5200;
-const TYRE_GRIP = 1.25;
-const ENGINE_FORCE = 10400;
+const TYRE_GRIP = 1.45;
+const ENGINE_FORCE = 18000;
 const BRAKE_FORCE = 10500;
-const MAX_STEER = 0.52;
+const MAX_STEER = 0.62;
 const DOWNFORCE = 28;
 const AIR_STABILIZE = 3.2;
 
@@ -60,7 +60,7 @@ export class ArcadeVehicleController {
     const up=rotate({x:0,y:1,z:0},q), down=scale(up,-1), forward=rotate({x:0,y:0,z:1},q);
     const right=rotate({x:1,y:0,z:0},q);
     const speed=dot(lin,forward); this.speed=speed;
-    const steerAngle=input.steering*MAX_STEER/(1+Math.abs(speed)*0.018);
+    const steerAngle=input.steering*MAX_STEER/(1+Math.abs(speed)*0.012);
     const ack=getAckermannAngles(steerAngle,2.84,1.76);
     const hits: Array<{point:{x:number;y:number;z:number};normal:{x:number;y:number;z:number};distance:number;compression:number}|null>=[];
     let grounded=0;
@@ -97,7 +97,8 @@ export class ArcadeVehicleController {
       let drive=input.throttle*ENGINE_FORCE*engineFade/4;
       if(input.brake)drive-=Math.sign(vLong)*Math.min(BRAKE_FORCE/4,Math.abs(vLong)*1800);
       if(input.handbrake&&!a.front)drive-=Math.sign(vLong)*Math.min(BRAKE_FORCE/3,Math.abs(vLong)*2400);
-      const tyre=clampFrictionCircle(drive,-vLat*1850,grip);
+      const lateralResponse=input.handbrake&&!a.front?1050:1450;
+      const tyre=clampFrictionCircle(drive,-vLat*lateralResponse,grip);
       this.body.addForceAtPoint(add(scale(wheelForward,tyre.longitudinal),scale(wheelRight,tyre.lateral)),hit.point,true);
       this.wheels[i].spin+=vLong*dt/0.43;
     }
@@ -111,7 +112,7 @@ export class ArcadeVehicleController {
     // Gentle lateral damping prevents endless ice-like side-slip without overriding the rigid-body solver.
     if(grounded>0){
       const lateral=dot(lin,right);
-      this.body.addForce(scale(right,-lateral*520),true);
+      this.body.addForce(scale(right,-lateral*90),true);
     }
   }
 
