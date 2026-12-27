@@ -6,7 +6,7 @@ import {
   getAckermannAngles,
   getAirStabilization,
 } from "./arcadeVehicleMath.js";
-import { getDriveForce, getSteeringLimit, getDriftGrip } from "./vehicleTuning.js";
+import { getDriveForce, getSteeringLimit, getDriftGrip, getHandbrakeBrakeForce } from "./vehicleTuning.js";
 
 export interface ArcadeVehicleInput {
   throttle: number;
@@ -93,11 +93,15 @@ export class ArcadeVehicleController {
       const grip=getDriftGrip(!a.front,input.handbrake,TYRE_GRIP)*normalForce;
       let drive=getDriveForce(input.throttle,speed)/4;
       if(input.brake)drive-=Math.sign(vLong)*Math.min(BRAKE_FORCE/4,Math.abs(vLong)*1800);
-      if(input.handbrake&&!a.front)drive-=Math.sign(vLong)*Math.min(BRAKE_FORCE/3,Math.abs(vLong)*2400);
-      const lateralResponse=input.handbrake&&!a.front?420:1450;
+      if(input.handbrake&&!a.front)drive-=Math.sign(vLong)*getHandbrakeBrakeForce(vLong);
+      const lateralResponse=input.handbrake&&!a.front?820:1450;
       const tyre=clampFrictionCircle(drive,-vLat*lateralResponse,grip);
       this.body.addForceAtPoint(add(scale(wheelForward,tyre.longitudinal),scale(wheelRight,tyre.lateral)),hit.point,true);
       this.wheels[i].spin+=vLong*dt/0.43;
+    }
+    if(grounded>=2){
+      const worldUp={x:0,y:1,z:0};const levelAxis=cross(up,worldUp);const tiltAmount=Math.hypot(levelAxis.x,levelAxis.y,levelAxis.z);const rollPitchRate={x:ang.x,y:0,z:ang.z};
+      const assist=add(scale(levelAxis,Math.min(1,tiltAmount)*1650),scale(rollPitchRate,-520));this.body.addTorque(assist,true);
     }
     if(grounded===0){
       const air=getAirStabilization(0,ang,AIR_STABILIZE);
