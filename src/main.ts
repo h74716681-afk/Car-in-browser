@@ -375,10 +375,12 @@ async function boot(){
  void loadCarModel(career.selectedCarId);
  let visualPitch=0;
  let visualRoll=0;
+ let previousCareerX=0,previousCareerZ=12;
  function animate(){
    requestAnimationFrame(animate);
    fpsFrames++;const fpsNow=performance.now();if(fpsNow-fpsLast>=500){if(!fpsCounter.hidden)fpsCounter.textContent="FPS: "+Math.round(fpsFrames*1000/(fpsNow-fpsLast));fpsFrames=0;fpsLast=fpsNow;}
    const dt=Math.min(clock.getDelta(),.033);
+   activeModelMixer?.update(dt);
    const throttle=(keys.has("ArrowUp")||keys.has("KeyW")?1:0)-(keys.has("ArrowDown")||keys.has("KeyS")?1:0);
    const steer=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)-(keys.has("ArrowRight")||keys.has("KeyD")?1:0);
    const braking=keys.has("Space");
@@ -394,6 +396,12 @@ async function boot(){
    velocity.set(resolved.x,0,resolved.z);
    forward.set(0,0,1).applyQuaternion(new THREE.Quaternion(r.x,r.y,r.z,r.w));
    driveSpeed=velocity.dot(forward);
+   const careerSpeedKmh=Math.abs(driveSpeed)*3.6;
+   const careerDistance=Math.hypot(p.x-previousCareerX,p.z-previousCareerZ);
+   previousCareerX=p.x;previousCareerZ=p.z;
+   tickCareer(career,{dt,distanceMeters:careerDistance,speedKmh:careerSpeedKmh,drifting:handbrake&&Math.abs(steer)>.12&&careerSpeedKmh>20});
+   if(performance.now()-careerUiLast>150){careerUiLast=performance.now();updateCareerUI();}
+   if(performance.now()-careerSaveLast>1200){careerSaveLast=performance.now();persistCareer();}
    if(performance.now()-minimapLast>120){minimapLast=performance.now();const size=minimap.width,scale=size/3000,ctx=mapContext;ctx.clearRect(0,0,size,size);ctx.fillStyle="#101d25";ctx.fillRect(0,0,size,size);ctx.strokeStyle="#788b91";ctx.lineWidth=2;for(const lane of [...roadLanes,-110,110]){const sx=size/2+(lane-p.x)*scale,sy=size/2-(lane-p.z)*scale;ctx.beginPath();ctx.moveTo(sx,0);ctx.lineTo(sx,size);ctx.stroke();ctx.beginPath();ctx.moveTo(0,sy);ctx.lineTo(size,sy);ctx.stroke();}ctx.strokeStyle="#d7c9a2";ctx.lineWidth=1;ctx.strokeRect(1,1,size-2,size-2);const heading=Math.atan2(forward.x,forward.z);ctx.save();ctx.translate(size/2,size/2);ctx.rotate(heading);ctx.fillStyle="#ff4a4a";ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(6,7);ctx.lineTo(0,4);ctx.lineTo(-6,7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();ctx.fillStyle="#d9e8ed";ctx.font="bold 9px system-ui";ctx.fillText("WORLD MAP",7,13);}
    if(p.y< -5)resetCar();
    car.position.set(p.x,p.y,p.z);contactShadow.position.y=Math.max(.02,-p.y+.025);
