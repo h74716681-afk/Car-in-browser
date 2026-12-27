@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
-import { getSteeringState, applyBrakeAndGrip } from "./vehicleDynamics.js";
+import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
 import "./style.css";
 
@@ -45,7 +45,7 @@ async function boot(){
  const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,.45,12).setLinearDamping(.08).setAngularDamping(4).setCcdEnabled(true));rb.setAdditionalMass(1150,true);world.createCollider(RAPIER.ColliderDesc.cuboid(1.05,.9,2.12).setTranslation(0,.45,0).setFriction(1.15).setRestitution(.02),rb);
  const keys=new Set<string>();
  const preventCodes=new Set(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","ShiftLeft","ShiftRight"]);
- function resetCar(){rb.setTranslation({x:0,y:.45,z:12},true);rb.setRotation({x:0,y:0,z:0,w:1},true);rb.setLinvel({x:0,y:0,z:0},true);rb.setAngvel({x:0,y:0,z:0},true);driveSpeed=0;steeringAngle=0;visualPitch=0;visualRoll=0;velocity.set(0,0,0);yaw=0;keys.clear();}
+ function resetCar(){rb.setTranslation({x:0,y:.45,z:12},true);rb.setRotation({x:0,y:0,z:0,w:1},true);rb.setLinvel({x:0,y:0,z:0},true);rb.setAngvel({x:0,y:0,z:0},true);vehicle.reset();driveSpeed=0;steeringAngle=0;visualPitch=0;visualRoll=0;keys.clear();}
  resetButton.addEventListener("click",resetCar);
  addEventListener("keydown",e=>{keys.add(e.code);if(e.code==="KeyC")toggleCamera();if(e.code==="KeyR")resetCar();if(preventCodes.has(e.code))e.preventDefault();},{passive:false});
  addEventListener("keyup",e=>keys.delete(e.code));
@@ -63,13 +63,13 @@ async function boot(){
  let mode=0;
  function toggleCamera(){mode=(mode+1)%2;cameraButton.textContent=mode?"CAMERA: HOOD":"CAMERA: CHASE";}
  cameraButton.addEventListener("click",toggleCamera);
- const forward=new THREE.Vector3(),right=new THREE.Vector3(),velocity=new THREE.Vector3(),target=new THREE.Vector3(),look=new THREE.Vector3();
+ const forward=new THREE.Vector3(),velocity=new THREE.Vector3(),target=new THREE.Vector3(),look=new THREE.Vector3();
  const clock=new THREE.Clock();
  let physicsAccumulator=0;
  const physicsStep=1/240;
  let driveSpeed=0;
- let yaw=0;
  let steeringAngle=0;
+ const vehicle=new ArcadeVehicleController(world,rb);
  let visualPitch=0;
  let visualRoll=0;
  function animate(){
@@ -79,45 +79,23 @@ async function boot(){
    const steer=(keys.has("ArrowLeft")||keys.has("KeyA")?-1:0)+(keys.has("ArrowRight")||keys.has("KeyD")?1:0);
    const braking=keys.has("Space");
    const handbrake=keys.has("ShiftLeft")||keys.has("ShiftRight");
-   const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
-   forward.set(0,0,1).applyQuaternion(rotation);
-   right.set(1,0,0).applyQuaternion(rotation);
-   const longitudinal=velocity.dot(forward);
-   const lateral=velocity.dot(right);
-   const engineForce=throttle>0?19:throttle<0?12:0;
-   if(engineForce) velocity.addScaledVector(forward,engineForce*throttle*dt);
-   if(throttle===0&&!braking&&!handbrake) velocity.multiplyScalar(Math.max(0,1-.42*dt));
-   const controlled=applyBrakeAndGrip(velocity.dot(forward),velocity.dot(right),braking,handbrake,dt);
-   velocity.copy(forward).multiplyScalar(controlled.forwardSpeed).addScaledVector(right,controlled.lateralSpeed);
-   const currentLongitudinal=velocity.dot(forward);
-   const maxForward=42;
-   const maxReverse=11;
-   if(currentLongitudinal>maxForward)velocity.addScaledVector(forward,maxForward-currentLongitudinal);
-   if(currentLongitudinal< -maxReverse)velocity.addScaledVector(forward,-maxReverse-currentLongitudinal);
-   driveSpeed=velocity.dot(forward);
-   const speedRatio=THREE.MathUtils.clamp(Math.abs(driveSpeed)/35,0,1);
-   const steering=getSteeringState(steer,driveSpeed,steeringAngle);
-   steeringAngle=THREE.MathUtils.damp(steeringAngle,steering.wheelAngle,9,dt);
-   if(Math.abs(driveSpeed)>.25)yaw+=steering.yawRate*dt;
-   const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
-   rb.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);
-   const verticalVelocity=rb.linvel().y;
-   rb.setLinvel({x:velocity.x,y:verticalVelocity,z:velocity.z},true);
    physicsAccumulator+=dt;
-   while(physicsAccumulator>=physicsStep){world.step();physicsAccumulator-=physicsStep;}
+   const input={throttle,steering:steer,brake:braking,handbrake};
+   while(physicsAccumulator>=physicsStep){
+     rb.resetForces(true);rb.resetTorques(true);
+     vehicle.step(input,physicsStep);
+     world.step();physicsAccumulator-=physicsStep;
+   }
    const p=rb.translation(),r=rb.rotation(),resolved=rb.linvel();
    velocity.set(resolved.x,0,resolved.z);
+   forward.set(0,0,1).applyQuaternion(new THREE.Quaternion(r.x,r.y,r.z,r.w));
    driveSpeed=velocity.dot(forward);
    if(p.y< -5)resetCar();
    car.position.set(p.x,p.y,p.z);
    car.quaternion.set(r.x,r.y,r.z,r.w);
-   const accelerationFeel=THREE.MathUtils.clamp((driveSpeed-longitudinal)*.035,-.12,.12);
-   visualPitch=THREE.MathUtils.damp(visualPitch,-accelerationFeel,5,dt);
-   visualRoll=THREE.MathUtils.damp(visualRoll,-steeringAngle*speedRatio*.11,5,dt);
-   body.rotation.x=visualPitch;
-   body.rotation.z=visualRoll;
-   wheels.forEach(w=>{w.rotation.x-=driveSpeed*dt*1.8;});
-   steeringPivots.forEach((pivot,i)=>{if(i===1||i===3)pivot.rotation.y=THREE.MathUtils.damp(pivot.rotation.y,steeringAngle,10,dt);});
+   steeringAngle=(vehicle.wheels[0].steering+vehicle.wheels[1].steering)*.5;
+   wheels.forEach((w,i)=>{w.rotation.x=vehicle.wheels[[2,0,3,1][i]].spin;});
+   steeringPivots.forEach((pivot,i)=>{const wheel=vehicle.wheels[[2,0,3,1][i]];pivot.position.y=-wheel.compression;pivot.rotation.y=wheel.steering;});
    tailLamps.forEach(l=>{(l.material as THREE.MeshStandardMaterial).emissiveIntensity=(braking||handbrake)?3:0.45;});
    speedEl.textContent=String(Math.round(Math.abs(driveSpeed)*3.6)).padStart(3,"0");
    target.set(0,mode?2.15:5.3,mode?1:-10.5).applyQuaternion(car.quaternion).add(car.position);
