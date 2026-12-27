@@ -31,6 +31,7 @@ export function createProceduralSurfaceMaps(size = 256, seed = 1) {
   const dimension = Math.max(2, Math.min(512, Math.floor(size)));
   const normal = new Uint8Array(dimension * dimension * 4);
   const roughness = new Uint8Array(dimension * dimension * 4);
+  const ao = new Uint8Array(dimension * dimension * 4);
   const height = new Float32Array(dimension * dimension);
 
   for (let y = 0; y < dimension; y++) {
@@ -54,14 +55,19 @@ export function createProceduralSurfaceMaps(size = 256, seed = 1) {
       normal[index + 2] = 255;
       normal[index + 3] = 255;
 
-      const rough = Math.round(176 + (height[y * dimension + x] - 0.5) * 54);
+      const surfaceNoise = height[y * dimension + x];
+      const puddle = surfaceNoise > 0.72;
+      const wet = !puddle && surfaceNoise > 0.58;
+      const rough = puddle ? 0 : wet ? 51 : 204;
       roughness[index] = rough;
       roughness[index + 1] = rough;
       roughness[index + 2] = rough;
       roughness[index + 3] = 255;
+      const occlusion = Math.max(148, Math.min(255, Math.round(238 - Math.abs(surfaceNoise - .5) * 72)));
+      ao[index] = occlusion; ao[index + 1] = occlusion; ao[index + 2] = occlusion; ao[index + 3] = 255;
     }
   }
-  return { size: dimension, normal, roughness };
+  return { size: dimension, normal, roughness, ao };
 }
 
 export function createProceduralAtlas(size = 256, tiles = 4, seed = 1) {
