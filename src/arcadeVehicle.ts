@@ -6,7 +6,7 @@ import {
   getAckermannAngles,
   getAirStabilization,
 } from "./arcadeVehicleMath.js";
-import { getDriveForce, getSteeringLimit, getDriftGrip, getHandbrakeBrakeForce } from "./vehicleTuning.js";
+import { getDriveForce, getSteeringLimit, getDriftGrip, getHandbrakeBrakeForce, getDriftYawTorque } from "./vehicleTuning.js";
 
 export interface ArcadeVehicleInput {
   throttle: number;
@@ -31,7 +31,7 @@ const MAX_TRAVEL = 0.42;
 const RAY_LENGTH = REST_LENGTH + MAX_TRAVEL + 0.18;
 const SPRING_RATE = 17500;
 const DAMPER_RATE = 2100;
-const ANTI_ROLL = 9000;
+const ANTI_ROLL = 2800;
 const TYRE_GRIP = 1.45;
 const BRAKE_FORCE = 10500;
 const DOWNFORCE = 28;
@@ -84,7 +84,7 @@ export class ArcadeVehicleController {
       const spring=2800+calculateSuspensionForce(hit.compression,compressionVelocity,SPRING_RATE,DAMPER_RATE,28000);
       const normalForce=Math.max(0,spring+anti[i]);
       if(normalForce>0)this.body.addForceAtPoint(scale(up,normalForce),hit.point,true);
-      const isInner=input.steering>=0?!a.left:a.left;
+      const isInner=input.steering>=0?a.left:!a.left;
       const steering=a.front?(isInner?ack.inner:ack.outer):0;
       this.wheels[i].steering=steering;
       const wheelForward=rotate({x:Math.sin(steering),y:0,z:Math.cos(steering)},q);
@@ -100,8 +100,17 @@ export class ArcadeVehicleController {
       this.wheels[i].spin+=vLong*dt/0.43;
     }
     if(grounded>=2){
-      const worldUp={x:0,y:1,z:0};const levelAxis=cross(up,worldUp);const tiltAmount=Math.hypot(levelAxis.x,levelAxis.y,levelAxis.z);const rollPitchRate={x:ang.x,y:0,z:ang.z};
-      const assist=add(scale(levelAxis,Math.min(1,tiltAmount)*2700),scale(rollPitchRate,-850));this.body.addTorque(assist,true);
+      const worldUp={x:0,y:1,z:0};
+      let levelAxis=cross(up,worldUp);
+      let tiltAmount=Math.acos(Math.max(-1,Math.min(1,dot(up,worldUp))));
+      const axisLength=Math.hypot(levelAxis.x,levelAxis.y,levelAxis.z);
+      if(axisLength<0.001 && up.y<0){levelAxis=right;tiltAmount=Math.PI;}
+      else if(axisLength>0.001)levelAxis=scale(levelAxis,1/axisLength);
+      const rollPitchRate={x:ang.x,y:0,z:ang.z};
+      const assist=add(scale(levelAxis,Math.min(7000,tiltAmount*4200)),scale(rollPitchRate,-1450));
+      this.body.addTorque(assist,true);
+      const yawTorque=getDriftYawTorque(input.steering,speed,input.handbrake,grounded);
+      if(yawTorque!==0)this.body.addTorque(scale(up,yawTorque),true);
     }
     if(grounded===0){
       const air=getAirStabilization(0,ang,AIR_STABILIZE);
