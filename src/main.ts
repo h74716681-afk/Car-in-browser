@@ -7,6 +7,7 @@ import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Sky } from "three/examples/jsm/objects/Sky.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Group as TweenGroup, Tween, Easing } from "@tweenjs/tween.js";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
@@ -338,6 +339,7 @@ async function boot(){
  let steeringAngle=0;
  const vehicle=new ArcadeVehicleController(world,rb);
  const gltfLoader=new GLTFLoader();
+ const tweenGroup=new TweenGroup();
  const carModelCache=new Map<string,{root:THREE.Group;mixer:THREE.AnimationMixer|null}>();
  let activeCarModel:THREE.Group|null=null;
  let activeModelMixer:THREE.AnimationMixer|null=null;
@@ -365,6 +367,7 @@ async function boot(){
      if(activeCarModel&&activeCarModel.parent)activeCarModel.parent.remove(activeCarModel);
      for(const child of car.children)if(child!==contactShadow)child.visible=false;
      activeCarModel=cached.root;activeModelMixer=cached.mixer;car.add(activeCarModel);
+     const targetScale=activeCarModel.scale.clone();activeCarModel.scale.setScalar(.001);new Tween(activeCarModel.scale,tweenGroup).to({x:targetScale.x,y:targetScale.y,z:targetScale.z},420).easing(Easing.Back.Out).start();
      garageStatus.textContent=carInfo.name+" 3D model loaded.";
    }catch(error){
      console.warn("Could not load external car model; keeping the built-in fallback.",error);
@@ -381,6 +384,7 @@ async function boot(){
    fpsFrames++;const fpsNow=performance.now();if(fpsNow-fpsLast>=500){if(!fpsCounter.hidden)fpsCounter.textContent="FPS: "+Math.round(fpsFrames*1000/(fpsNow-fpsLast));fpsFrames=0;fpsLast=fpsNow;}
    const dt=Math.min(clock.getDelta(),.033);
    activeModelMixer?.update(dt);
+   tweenGroup.update(performance.now());
    const throttle=(keys.has("ArrowUp")||keys.has("KeyW")?1:0)-(keys.has("ArrowDown")||keys.has("KeyS")?1:0);
    const steer=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)-(keys.has("ArrowRight")||keys.has("KeyD")?1:0);
    const braking=keys.has("Space");
