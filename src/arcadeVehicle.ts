@@ -21,17 +21,17 @@ export interface ArcadeWheelState {
   grounded: boolean;
 }
 const WHEEL_ANCHORS = [
-  { x: -0.88, y: 0, z: 1.42, front: true, left: true },
-  { x: 0.88, y: 0, z: 1.42, front: true, left: false },
-  { x: -0.88, y: 0, z: -1.42, front: false, left: true },
-  { x: 0.88, y: 0, z: -1.42, front: false, left: false },
+  { x: -1.0, y: 0, z: 1.42, front: true, left: true },
+  { x: 1.0, y: 0, z: 1.42, front: true, left: false },
+  { x: -1.0, y: 0, z: -1.42, front: false, left: true },
+  { x: 1.0, y: 0, z: -1.42, front: false, left: false },
 ] as const;
 const REST_LENGTH = 0.45;
 const MAX_TRAVEL = 0.42;
 const RAY_LENGTH = REST_LENGTH + MAX_TRAVEL + 0.18;
 const SPRING_RATE = 17500;
 const DAMPER_RATE = 2100;
-const ANTI_ROLL = 5200;
+const ANTI_ROLL = 9000;
 const TYRE_GRIP = 1.45;
 const BRAKE_FORCE = 10500;
 const DOWNFORCE = 28;
@@ -59,7 +59,7 @@ export class ArcadeVehicleController {
     const right=rotate({x:1,y:0,z:0},q);
     const speed=dot(lin,forward); this.speed=speed;
     const steerAngle=input.steering*getSteeringLimit(speed);
-    const ack=getAckermannAngles(steerAngle,2.84,1.76);
+    const ack=getAckermannAngles(steerAngle,2.84,2.0);
     const hits: Array<{point:{x:number;y:number;z:number};normal:{x:number;y:number;z:number};distance:number;compression:number}|null>=[];
     let grounded=0;
     for(let i=0;i<WHEEL_ANCHORS.length;i++){
@@ -101,7 +101,7 @@ export class ArcadeVehicleController {
     }
     if(grounded>=2){
       const worldUp={x:0,y:1,z:0};const levelAxis=cross(up,worldUp);const tiltAmount=Math.hypot(levelAxis.x,levelAxis.y,levelAxis.z);const rollPitchRate={x:ang.x,y:0,z:ang.z};
-      const assist=add(scale(levelAxis,Math.min(1,tiltAmount)*1650),scale(rollPitchRate,-520));this.body.addTorque(assist,true);
+      const assist=add(scale(levelAxis,Math.min(1,tiltAmount)*2700),scale(rollPitchRate,-850));this.body.addTorque(assist,true);
     }
     if(grounded===0){
       const air=getAirStabilization(0,ang,AIR_STABILIZE);
