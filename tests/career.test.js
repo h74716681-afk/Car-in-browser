@@ -66,6 +66,8 @@ test("missions must be accepted from the matching mission giver", () => {
   state.missionComplete = true;
   assert.equal(claimMission(state), true);
   assert.equal(state.missionAccepted, false);
+  assert.equal(acceptMission(state, 0), true, "same contact offers the next job in its 20-mission chapter");
+  state.missionAccepted = false; state.missionIndex = 20;
   assert.equal(acceptMission(state, 0), false);
   assert.equal(acceptMission(state, 1), true);
 });
