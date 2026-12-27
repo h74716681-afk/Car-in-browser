@@ -1,12 +1,12 @@
 export const CAR_CATALOG = [
-  { id: "redline-r", name: "Redline R", model: "red-sports-car.glb", price: 0, power: 1, grip: 1, handling: 1, className: "STARTER" },
-  { id: "silver-gt", name: "Silver GT", model: "silver-sedan-car.glb", price: 18000, power: 1.04, grip: 1.02, handling: 1.04, className: "SPORT" },
-  { id: "night-runner", name: "Night Runner", model: "black-sports-car.glb", price: 32000, power: 1.12, grip: 1.08, handling: 1.08, className: "SPORT+" },
-  { id: "track-beast", name: "Track Beast", model: "gt-race-car.glb", price: 58000, power: 1.2, grip: 1.18, handling: 1.14, className: "RACE" },
-  { id: "urban-x", name: "Urban X", model: "black-suv.glb", price: 44000, power: .94, grip: 1.12, handling: .9, className: "SUV" },
-  { id: "volt-gt", name: "Volt GT", model: "electric-hypercar.glb", price: 92000, power: 1.32, grip: 1.2, handling: 1.2, className: "HYPER" },
-  { id: "jdm-legend", name: "JDM Legend", model: "jdm-tuner-sports-car.glb", price: 72000, power: 1.18, grip: 1.16, handling: 1.24, className: "TUNER" },
-  { id: "street-90", name: "Street 90", model: "2000s-sport-compact-car.glb", price: 26000, power: 1.08, grip: 1.08, handling: 1.16, className: "TUNER" }
+  { id: "redline-r", name: "Redline R", model: "https://mint.gg/api/moving-packs/free/red-sports-car", price: 0, power: 1, grip: 1, handling: 1, className: "STARTER" },
+  { id: "silver-gt", name: "Silver GT", model: "https://mint.gg/api/moving-packs/free/silver-sedan-car", price: 18000, power: 1.04, grip: 1.02, handling: 1.04, className: "SPORT" },
+  { id: "night-runner", name: "Night Runner", model: "https://mint.gg/api/moving-packs/free/black-sports-car", price: 32000, power: 1.12, grip: 1.08, handling: 1.08, className: "SPORT+" },
+  { id: "track-beast", name: "Track Beast", model: "https://mint.gg/api/moving-packs/free/gt-race-car", price: 58000, power: 1.2, grip: 1.18, handling: 1.14, className: "RACE" },
+  { id: "urban-x", name: "Urban X", model: "https://mint.gg/api/moving-packs/free/black-suv", price: 44000, power: .94, grip: 1.12, handling: .9, className: "SUV" },
+  { id: "volt-gt", name: "Volt GT", model: "https://mint.gg/api/moving-packs/free/electric-hypercar", price: 92000, power: 1.32, grip: 1.2, handling: 1.2, className: "HYPER" },
+  { id: "jdm-legend", name: "JDM Legend", model: "https://mint.gg/api/moving-packs/free/jdm-tuner-sports-car", price: 72000, power: 1.18, grip: 1.16, handling: 1.24, className: "TUNER" },
+  { id: "street-90", name: "Street 90", model: "https://mint.gg/api/moving-packs/free/2000s-sport-compact-car", price: 26000, power: 1.08, grip: 1.08, handling: 1.16, className: "TUNER" }
 ];
 
 const MISSION_TYPES = [
