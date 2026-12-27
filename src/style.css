@@ -13,3 +13,25 @@
 .setting-toggle input{width:18px;height:18px;accent-color:#8fd8ff}
 #settings-panel p{margin:18px 0 0;color:#ffcb87;font-size:10px;line-height:1.5}
 @media(hover:none),(max-width:900px){#settings-button{right:15px;bottom:62px;padding:10px 12px}#fps-counter{top:67px;right:16px;font-size:10px}#settings-panel{top:68px;right:14px}}
+
+/* V2 cockpit HUD: keep the two most-used controls in the upper safe area. */
+#camera{top:58px;bottom:auto;right:18px;z-index:8}
+#settings-button{top:58px;bottom:auto;right:156px;z-index:8}
+#fps-counter{top:104px;right:18px}
+#settings-panel{top:112px;right:18px}
+@media(hover:none),(max-width:900px){
+  #camera{top:58px;bottom:auto;right:14px;padding:9px 11px}
+  #settings-button{top:58px;bottom:auto;right:132px;padding:9px 11px}
+  #fps-counter{top:99px;right:14px}
+  #settings-panel{top:108px;right:12px}
+}
+@media(max-height:500px){
+  #camera{top:10px;right:12px}
+  #settings-button{top:10px;right:132px}
+  #fps-counter{top:54px}
+  #settings-panel{top:60px}
+}
+
+#minimap{position:fixed;top:78px;left:18px;width:148px;height:148px;border-radius:12px;border:1px solid #9bdcff66;background:#08131dcc;box-shadow:0 12px 38px #0008;pointer-events:none;opacity:.92}
+@media(hover:none),(max-width:900px){#minimap{top:72px;left:12px;width:112px;height:112px;border-radius:10px}}
+@media(max-height:500px){#minimap{top:8px;left:12px;width:92px;height:92px}}
