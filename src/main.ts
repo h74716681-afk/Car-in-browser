@@ -30,6 +30,7 @@ const loadingStage=document.querySelector<HTMLElement>("#loading-stage")!;
 const loadingDetail=document.querySelector<HTMLElement>("#loading-detail")!;
 const loadingPercent=document.querySelector<HTMLElement>("#loading-percent")!;
 const loadingFill=document.querySelector<HTMLElement>("#loading-fill")!;
+const streamStatus=document.querySelector<HTMLElement>("#world-stream-status")!;
 async function setLoadingStage(percent:number,title:string,detail:string){loadingStage.textContent=title;loadingDetail.textContent=detail;loadingPercent.textContent=Math.round(percent)+"%";loadingFill.style.width=percent+"%";await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));}
 const cameraButton=document.querySelector<HTMLButtonElement>("#camera")!;
 const resetButton=document.querySelector<HTMLButtonElement>("#reset")!;
@@ -258,7 +259,7 @@ async function boot(){
  const buildingGroups=mats.map(()=>[] as Array<{x:number;z:number;h:number;w:number;d:number}>);
  const buildingOccluders:Array<{x:number;y:number;z:number;width:number;height:number;depth:number}>=[];
  for(let x=-1350;x<=1350;x+=90)for(let z=-1350;z<=1350;z+=90){
-   if(Math.abs(x)<145&&Math.abs(z)<145||Math.hypot(x-165,z-190)<58||missionGivers.some(g=>Math.hypot(x-g.x,z-g.z)<24)||isRoadCorridor(x,z,22)||nearScenicRoad(x,z,28)||random()<.22)continue;
+   if(Math.hypot(x,z)>460||Math.abs(x)<145&&Math.abs(z)<145||Math.hypot(x-165,z-190)<58||missionGivers.some(g=>Math.hypot(x-g.x,z-g.z)<24)||isRoadCorridor(x,z,22)||nearScenicRoad(x,z,28)||random()<.22)continue;
    const h=18+random()*92;const width=22+random()*22;const depth=22+random()*22;const materialIndex=Math.floor(random()*mats.length);
    buildingGroups[materialIndex].push({x,z,h,w:width,d:depth});
    buildingOccluders.push({x,y:0,z,width,height:h,depth});
@@ -304,7 +305,7 @@ async function boot(){
  await setLoadingStage(62,"ADDING BUILDING DETAILS","Creating windows, rooftops and city details");
   const hillGeometry=new THREE.IcosahedronGeometry(1,2);const hillPos=hillGeometry.getAttribute("position") as THREE.BufferAttribute;for(let i=0;i<hillPos.count;i++){const x=hillPos.getX(i),y=hillPos.getY(i),z=hillPos.getZ(i);const n=Math.sin(x*7.1+z*4.3)*Math.cos(y*5.7-z*3.2);const k=1+n*.11;hillPos.setXYZ(i,x*k,y*k,z*k);}hillGeometry.computeVertexNormals();const hillMat=new THREE.MeshStandardMaterial({color:0x596b58,roughness:1,flatShading:true});const hills=new THREE.InstancedMesh(hillGeometry,hillMat,90);const hillDummy=new THREE.Object3D();for(let i=0;i<90;i++){const angle=random()*Math.PI*2;const radius=1050+random()*420;const height=70+random()*180;hillDummy.position.set(Math.cos(angle)*radius,height*.25,Math.sin(angle)*radius);hillDummy.scale.set(90+random()*180,height,90+random()*180);hillDummy.rotation.y=random()*Math.PI;hillDummy.updateMatrix();hills.setMatrixAt(i,hillDummy.matrix);}hills.instanceMatrix.needsUpdate=true;hills.castShadow=true;scene.add(hills);const treeMat=new THREE.MeshPhysicalMaterial({color:0x28543b,roughness:.82,transmission:.08,ior:1.33,thickness:.35,attenuationColor:new THREE.Color(0x477b3d),attenuationDistance:5});treeMat.onBeforeCompile=(shader)=>{shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\nuniform float uWindTime;uniform float uWindStrength;").replace("#include <begin_vertex>",`#include <begin_vertex>\nfloat windPhase=position.x*.035+position.z*.021+uWindTime*.9;transformed.x+=sin(windPhase)*max(position.y,0.0)*.075*uWindStrength;transformed.z+=cos(windPhase*.73)*max(position.y,0.0)*.035*uWindStrength;`);shader.uniforms.uWindTime=windUniforms.time;shader.uniforms.uWindStrength=windUniforms.strength;};treeMat.customProgramCacheKey=()=>"motorverse-wind-canopy-v1";const trunkMat=new THREE.MeshStandardMaterial({color:0x574333});
  const trunkGeometry=new THREE.CylinderGeometry(.3,.45,3,8);const canopyGeometry=new THREE.SphereGeometry(2.8,10,8);quantizeGeometry(trunkGeometry);quantizeGeometry(canopyGeometry);
- const treeScatter=poissonDiskSample(2700,2700,47,20261227,22);let placedTrees=0;for(const point of treeScatter){if(placedTrees>=700)break;const x=point.x-1350,z=point.y-1350;if((Math.abs(x)<170&&Math.abs(z)<170)||isRoadCorridor(x,z,19)||nearScenicRoad(x,z,20))continue;getWorldChunk(x,z).trees.push({x,z});world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setTranslation(x,1.5,z).setFriction(.85),worldGeometryBody);placedTrees++;}
+ const treeScatter=poissonDiskSample(900,900,47,20261227,22);let placedTrees=0;for(const point of treeScatter){if(placedTrees>=180)break;const x=point.x-450,z=point.y-450;if(Math.hypot(x,z)>420)continue;if((Math.abs(x)<170&&Math.abs(z)<170)||isRoadCorridor(x,z,19)||nearScenicRoad(x,z,20))continue;getWorldChunk(x,z).trees.push({x,z});world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setTranslation(x,1.5,z).setFriction(.85),worldGeometryBody);placedTrees++;}
  const treeShape=new THREE.Shape();treeShape.moveTo(0,1);treeShape.lineTo(-.58,.48);treeShape.lineTo(-.25,.48);treeShape.lineTo(-.82,.12);treeShape.lineTo(-.32,.12);treeShape.lineTo(-.95,-.2);treeShape.lineTo(.95,-.2);treeShape.lineTo(.32,.12);treeShape.lineTo(.82,.12);treeShape.lineTo(.25,.48);treeShape.lineTo(.58,.48);treeShape.closePath();
  const billboardGeometry=new THREE.ShapeGeometry(treeShape);
  const billboardMaterial=new THREE.MeshBasicMaterial({color:0x28543b,side:THREE.DoubleSide});
@@ -355,6 +356,64 @@ async function boot(){
      const facadeDetailVisible=distance<distanceLimit*.62;
      for(const detail of chunk.detailObjects)detail.visible=facadeDetailVisible;
    }
+ }
+
+ // Remaining city chunks are generated after the player can already drive.
+ // Only one chunk is built per task, allowing the render loop to keep running.
+ async function streamDistantWorld(){
+   const pending:Array<{cx:number;cz:number}>=[];
+   for(let cx=-3;cx<=2;cx++)for(let cz=-3;cz<=2;cz++){
+     const centerX=cx*CHUNK_SIZE+CHUNK_SIZE/2,centerZ=cz*CHUNK_SIZE+CHUNK_SIZE/2;
+     if(Math.hypot(centerX,centerZ)<=650)continue;
+     pending.push({cx,cz});
+   }
+   let completed=0;
+   streamStatus.hidden=false;
+   streamStatus.textContent="CITY STREAMING · 0 / "+pending.length;
+   while(pending.length){
+     pending.sort((a,b)=>Math.hypot(a.cx*CHUNK_SIZE+CHUNK_SIZE/2-car.position.x,a.cz*CHUNK_SIZE+CHUNK_SIZE/2-car.position.z)-Math.hypot(b.cx*CHUNK_SIZE+CHUNK_SIZE/2-car.position.x,b.cz*CHUNK_SIZE+CHUNK_SIZE/2-car.position.z));
+     const next=pending.shift()!;
+     const chunk=getWorldChunk(next.cx*CHUNK_SIZE+CHUNK_SIZE/2,next.cz*CHUNK_SIZE+CHUNK_SIZE/2);
+     const perMaterial=mats.map(()=>[] as Array<{x:number;z:number;h:number;w:number;d:number}>);
+     for(let x=-1350;x<=1350;x+=90)for(let z=-1350;z<=1350;z+=90){
+       if(Math.floor(x/CHUNK_SIZE)!==next.cx||Math.floor(z/CHUNK_SIZE)!==next.cz)continue;
+       if(Math.abs(x)<145&&Math.abs(z)<145||Math.hypot(x-165,z-190)<58||missionGivers.some(g=>Math.hypot(x-g.x,z-g.z)<24)||isRoadCorridor(x,z,22)||nearScenicRoad(x,z,28)||random()<.22)continue;
+       const height=18+random()*92,width=22+random()*22,depth=22+random()*22,materialIndex=Math.floor(random()*mats.length);
+       const building={x,z,h:height,w:width,d:depth};perMaterial[materialIndex].push(building);chunk.buildings[materialIndex].push(building);
+       buildingOccluders.push({x,y:0,z,width,height:height,depth});
+       world.createCollider(RAPIER.ColliderDesc.cuboid(width/2,height/2,depth/2).setTranslation(x,height/2,z).setFriction(.9),worldGeometryBody);
+     }
+     for(let materialIndex=0;materialIndex<perMaterial.length;materialIndex++){
+       const items=perMaterial[materialIndex];if(!items.length)continue;
+       const batch=new THREE.InstancedMesh(unitBuilding,mats[materialIndex],items.length);
+       items.forEach((item,index)=>{buildingDummy.position.set(item.x,item.h/2,item.z);buildingDummy.scale.set(item.w,item.h,item.d);buildingDummy.updateMatrix();batch.setMatrixAt(index,buildingDummy.matrix);});
+       batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.castShadow=true;batch.receiveShadow=true;chunk.group.add(batch);
+     }
+     // A modest local tree batch is cheaper than preparing the entire forest before play.
+     for(let attempt=0;attempt<18;attempt++){
+       const x=next.cx*CHUNK_SIZE+random()*CHUNK_SIZE,z=next.cz*CHUNK_SIZE+random()*CHUNK_SIZE;
+       if(x< -1350||x>1350||z< -1350||z>1350||isRoadCorridor(x,z,19)||nearScenicRoad(x,z,20))continue;
+       chunk.trees.push({x,z});
+       world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setTranslation(x,1.5,z).setFriction(.85),worldGeometryBody);
+     }
+     if(chunk.trees.length){
+       const trunk=new THREE.InstancedMesh(trunkGeometry,trunkMat,chunk.trees.length);
+       const canopy=new THREE.InstancedMesh(canopyGeometry,treeMat,chunk.trees.length);
+       const billboards=new THREE.InstancedMesh(billboardGeometry,billboardMaterial,chunk.trees.length);
+       chunk.trees.forEach((tree,index)=>{
+         treeDummy.position.set(tree.x,1.5,tree.z);treeDummy.scale.set(1,1,1);treeDummy.updateMatrix();trunk.setMatrixAt(index,treeDummy.matrix);
+         treeDummy.position.set(tree.x,4,tree.z);treeDummy.updateMatrix();canopy.setMatrixAt(index,treeDummy.matrix);
+         treeDummy.position.set(tree.x,3.5,tree.z);treeDummy.scale.set(0,0,0);treeDummy.updateMatrix();billboards.setMatrixAt(index,treeDummy.matrix);
+       });
+       for(const batch of [trunk,canopy,billboards]){batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();}
+       trunk.castShadow=true;canopy.castShadow=true;chunk.group.add(trunk,canopy,billboards);
+       treeLodChunks.push({chunk,positions:chunk.trees,trunk,canopy,billboards});
+     }
+     completed++;
+     streamStatus.textContent="CITY STREAMING · "+completed+" / "+(completed+pending.length);
+     await new Promise<void>(resolve=>window.setTimeout(resolve,18));
+   }
+   streamStatus.hidden=true;
  }
  const car=new THREE.Group();scene.add(car);const shadowPixels=new Uint8Array(64*64*4);for(let y=0;y<64;y++)for(let x=0;x<64;x++){const dx=(x-31.5)/31.5,dy=(y-31.5)/31.5;const a=Math.max(0,1-(dx*dx+dy*dy));const i=(y*64+x)*4;shadowPixels[i]=5;shadowPixels[i+1]=8;shadowPixels[i+2]=12;shadowPixels[i+3]=Math.round(a*a*105);}const contactTexture=new THREE.DataTexture(shadowPixels,64,64,THREE.RGBAFormat);contactTexture.needsUpdate=true;const contactShadow=new THREE.Mesh(new THREE.PlaneGeometry(3.5,5.4),new THREE.MeshBasicMaterial({map:contactTexture,transparent:true,depthWrite:false,toneMapped:false}));contactShadow.rotation.x=-Math.PI/2;contactShadow.position.y=.025;contactShadow.renderOrder=1;car.add(contactShadow);
  const smokeMaterial=new THREE.MeshBasicMaterial({color:0x858b90,transparent:true,opacity:.24,depthWrite:false});const smokeBatch=new THREE.InstancedMesh(new THREE.SphereGeometry(.28,6,5),smokeMaterial,32);smokeBatch.frustumCulled=false;scene.add(smokeBatch);const smokePool=Array.from({length:32},()=>({position:new THREE.Vector3(),life:0}));const smokeDummy=new THREE.Object3D();const smokeLocal=new THREE.Vector3();let smokeCursor=0,smokeTimer=0;
@@ -537,6 +596,7 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp(raymarchedFog, 0.0, 0.3
  await setLoadingStage(100,"ENGINE READY","Your world is ready. Have a safe drive.");
   loading.classList.add("loading-done");
   window.setTimeout(()=>loading.remove(),260);
+  void streamDistantWorld();
  addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.far=renderDistance;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);ssaoPass.setSize(innerWidth,innerHeight);});
 }
 boot().catch(e=>{console.error(e);loading.textContent="GAME FAILED TO START";});
