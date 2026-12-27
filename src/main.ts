@@ -2,7 +2,7 @@ import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
-import { createSeededRandom, getLodTier } from "./worldRendering.js";
+import { createSeededRandom, getLodTier, quantizeAttributeValue } from "./worldRendering.js";
 import { createProceduralSurfaceMaps } from "./proceduralMaterials.js";
 import "./style.css";
 
@@ -29,10 +29,11 @@ async function boot(){
  const mats=[0x65727d,0x89939a,0x3d5668,0x9b8d7b,0x4c5961].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.8}));
  const buildingGroups=mats.map(()=>[] as Array<{x:number;z:number;h:number;w:number;d:number}>);
  for(let x=-390;x<=390;x+=42)for(let z=-390;z<=390;z+=42){if(Math.abs(x)<145&&Math.abs(z)<145||isRoadCorridor(x,z,18)||random()<.17)continue;const h=12+random()*55;const width=17+random()*13;const depth=17+random()*13;const materialIndex=Math.floor(random()*mats.length);buildingGroups[materialIndex].push({x,z,h,w:width,d:depth});const obstacle=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,h/2,z));world.createCollider(RAPIER.ColliderDesc.cuboid(width/2,h/2,depth/2).setFriction(.9),obstacle);}
- const unitBuilding=new THREE.BoxGeometry(1,1,1);const buildingDummy=new THREE.Object3D();
+ const quantizeGeometry=(geometry:THREE.BufferGeometry)=>{const position=geometry.getAttribute("position") as THREE.BufferAttribute;for(let i=0;i<position.count;i++)position.setXYZ(i,quantizeAttributeValue(position.getX(i)),quantizeAttributeValue(position.getY(i)),quantizeAttributeValue(position.getZ(i)));position.needsUpdate=true;geometry.computeVertexNormals();};
+ const unitBuilding=new THREE.BoxGeometry(1,1,1);quantizeGeometry(unitBuilding);const buildingDummy=new THREE.Object3D();
  buildingGroups.forEach((items,index)=>{if(!items.length)return;const batch=new THREE.InstancedMesh(unitBuilding,mats[index],items.length);items.forEach((item,i)=>{buildingDummy.position.set(item.x,item.h/2,item.z);buildingDummy.scale.set(item.w,item.h,item.d);buildingDummy.updateMatrix();batch.setMatrixAt(i,buildingDummy.matrix);});batch.instanceMatrix.needsUpdate=true;batch.castShadow=true;batch.receiveShadow=true;scene.add(batch);});
  const treeMat=new THREE.MeshStandardMaterial({color:0x28543b});const trunkMat=new THREE.MeshStandardMaterial({color:0x574333});
- const trunkBatch=new THREE.InstancedMesh(new THREE.CylinderGeometry(.3,.45,3,6),trunkMat,300);const canopyBatch=new THREE.InstancedMesh(new THREE.SphereGeometry(2.8,7,6),treeMat,300);const treeDummy=new THREE.Object3D();const treePositions:Array<{x:number;z:number}>=[];let treeCount=0;
+ const trunkGeometry=new THREE.CylinderGeometry(.3,.45,3,6);const canopyGeometry=new THREE.SphereGeometry(2.8,7,6);quantizeGeometry(trunkGeometry);quantizeGeometry(canopyGeometry);const trunkBatch=new THREE.InstancedMesh(trunkGeometry,trunkMat,300);const canopyBatch=new THREE.InstancedMesh(canopyGeometry,treeMat,300);const treeDummy=new THREE.Object3D();const treePositions:Array<{x:number;z:number}>=[];let treeCount=0;
  for(let i=0;i<300;i++){const x=(random()-.5)*1100,z=(random()-.5)*1100;if((Math.abs(x)<170&&Math.abs(z)<170)||isRoadCorridor(x,z,19))continue;treeDummy.position.set(x,1.5,z);treeDummy.scale.set(1,1,1);treeDummy.updateMatrix();trunkBatch.setMatrixAt(treeCount,treeDummy.matrix);treeDummy.position.set(x,4,z);treeDummy.scale.set(1,1,1);treeDummy.updateMatrix();canopyBatch.setMatrixAt(treeCount,treeDummy.matrix);treePositions.push({x,z});treeCount++;const trunkBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,1.5,z));world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setFriction(.85),trunkBody);}
  trunkBatch.count=treeCount;canopyBatch.count=treeCount;trunkBatch.instanceMatrix.needsUpdate=true;canopyBatch.instanceMatrix.needsUpdate=true;trunkBatch.castShadow=true;canopyBatch.castShadow=true;scene.add(trunkBatch,canopyBatch);
  const treeShape=new THREE.Shape();treeShape.moveTo(0,1);treeShape.lineTo(-.58,.48);treeShape.lineTo(-.25,.48);treeShape.lineTo(-.82,.12);treeShape.lineTo(-.32,.12);treeShape.lineTo(-.95,-.2);treeShape.lineTo(.95,-.2);treeShape.lineTo(.32,.12);treeShape.lineTo(.82,.12);treeShape.lineTo(.25,.48);treeShape.lineTo(.58,.48);treeShape.closePath();
