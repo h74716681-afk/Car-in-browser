@@ -118,9 +118,16 @@ async function boot(){
    careerBestSpeed.textContent=Math.round(career.bestSpeed)+" km/h";
    dealershipCars.innerHTML=CAR_CATALOG.map(car=>{const own=owned.has(car.id);return '<button type="button" class="dealer-car-card '+(car.id===selectedGarageCarId?"selected":"")+'" data-car-id="'+car.id+'" style="--paint:'+car.paintColor+'"><div class="dealer-car-swatch"></div><small>'+car.className+'</small><strong>'+car.name+'</strong><div class="dealer-price">'+(car.price===0?"FREE":"₹"+car.price.toLocaleString("en-IN"))+'</div><div class="dealer-stats">POWER '+Math.round(car.power*100)+' · GRIP '+Math.round(car.grip*100)+'<br>HANDLING '+Math.round(car.handling*100)+'</div><div class="dealer-owned">'+(own?(career.selectedCarId===car.id?"CURRENTLY DRIVING":"OWNED"):"LOCKED · BUY TO OWN")+'</div></button>';}).join("");
  }
- careerButton.addEventListener("click",()=>{careerPanel.hidden=!careerPanel.hidden;settingsPanel.hidden=true;});
+ careerButton.addEventListener("click",()=>{careerPanel.hidden=!careerPanel.hidden;settingsPanel.hidden=true;dealershipPanel.hidden=true;missionPanel.hidden=true;mapPanel.hidden=true;});
  careerClose.addEventListener("click",()=>{careerPanel.hidden=true;});
- missionClaimButton.addEventListener("click",()=>{if(claimMission(career)){persistCareer();updateCareerUI();garageStatus.textContent="Mission reward added to your wallet."; }});
+ dealershipClose.addEventListener("click",()=>{dealershipPanel.hidden=true;});
+ missionClose.addEventListener("click",()=>{missionPanel.hidden=true;});
+ mapButton.addEventListener("click",()=>{mapOpen=true;mapPanel.hidden=false;careerPanel.hidden=true;settingsPanel.hidden=true;dealershipPanel.hidden=true;missionPanel.hidden=true;});
+ mapClose.addEventListener("click",()=>{mapOpen=false;mapPanel.hidden=true;});
+ minimap.addEventListener("click",()=>{mapOpen=true;mapPanel.hidden=false;});
+ interactionButton.addEventListener("click",()=>interactNearby());
+ missionClaimButton.addEventListener("click",()=>{if(activeMissionGiverIndex<0)return;if(career.missionComplete&&career.missionAccepted){if(claimMission(career)){persistCareer();missionContactStatus.textContent="Reward collected. Find your next contact on the map.";}}else if(!career.missionAccepted){if(acceptMission(career,activeMissionGiverIndex)){persistCareer();missionContactStatus.textContent="Job accepted. Complete the target, then return here for payment.";}else missionContactStatus.textContent="This contact has no new job for you yet. Find the highlighted contact.";}updateCareerUI();openMissionGiver(activeMissionGiverIndex);});
+ dealershipCars.addEventListener("click",event=>{const target=event.target as HTMLElement;const card=target.closest<HTMLElement>("[data-car-id]");if(!card)return;selectedGarageCarId=card.dataset.carId||career.selectedCarId;updateCareerUI();});
  garageSelect.addEventListener("change",()=>{selectedGarageCarId=garageSelect.value;updateCareerUI();});
  carBuyButton.addEventListener("click",()=>{const selected=CAR_CATALOG.find(car=>car.id===selectedGarageCarId);if(!selected)return;if(career.ownedCars.includes(selected.id)){if(selectCar(career,selected.id)){persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent=selected.name+" selected.";}}else if(buyCar(career,selected.id)){persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent=selected.name+" purchased. Enjoy your new ride."; }else garageStatus.textContent="Not enough cash for this car.";updateCareerUI();});
  carSellButton.addEventListener("click",()=>{const sold=sellCar(career,selectedGarageCarId);if(sold>0){const selected=CAR_CATALOG.find(car=>car.id===career.selectedCarId)||CAR_CATALOG[0];persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent="Car sold for ₹"+sold.toLocaleString("en-IN")+". ";selectedGarageCarId=career.selectedCarId;}else garageStatus.textContent="This car cannot be sold.";updateCareerUI();});
@@ -338,7 +345,7 @@ async function boot(){
  const preventCodes=new Set(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","ShiftLeft","ShiftRight"]);
  function resetCar(){rb.setTranslation({x:0,y:.45,z:12},true);rb.setRotation({x:0,y:0,z:0,w:1},true);rb.setLinvel({x:0,y:0,z:0},true);rb.setAngvel({x:0,y:0,z:0},true);vehicle.reset();driveSpeed=0;steeringAngle=0;visualPitch=0;visualRoll=0;keys.clear();}
  resetButton.addEventListener("click",resetCar);
- addEventListener("keydown",e=>{keys.add(e.code);if(e.code==="KeyC")toggleCamera();if(e.code==="KeyR")resetCar();if(preventCodes.has(e.code))e.preventDefault();},{passive:false});
+ addEventListener("keydown",e=>{keys.add(e.code);if(e.code==="KeyC")toggleCamera();if(e.code==="KeyR")resetCar();if(e.code==="KeyE")interactNearby();if(preventCodes.has(e.code))e.preventDefault();},{passive:false});
  addEventListener("keyup",e=>keys.delete(e.code));
  addEventListener("blur",()=>keys.clear());
  document.querySelectorAll<HTMLButtonElement>("[data-key]").forEach(b=>{
@@ -417,7 +424,7 @@ async function boot(){
    activeModelMixer?.update(dt);
    tweenGroup.update(performance.now());
    const throttle=(keys.has("ArrowUp")||keys.has("KeyW")?1:0)-(keys.has("ArrowDown")||keys.has("KeyS")?1:0);
-   const steer=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)-(keys.has("ArrowRight")||keys.has("KeyD")?1:0);
+   const steer=(keys.has("ArrowRight")||keys.has("KeyD")?1:0)-(keys.has("ArrowLeft")||keys.has("KeyA")?1:0);
    const braking=keys.has("Space");
    const handbrake=keys.has("ShiftLeft")||keys.has("ShiftRight");
    physicsAccumulator+=dt;
