@@ -349,7 +349,12 @@ async function boot(){
    try{
      let cached=carModelCache.get(carId);
      if(!cached){
-       const gltf=await gltfLoader.loadAsync(carInfo.model);
+       let gltf;
+       try{gltf=await gltfLoader.loadAsync(carInfo.model);}
+       catch(primaryError){
+         console.warn("Primary CC0 drivable model host failed; trying the CC0 static fallback.",primaryError);
+         gltf=await gltfLoader.loadAsync("https://cdn.mint.gg/owned-artifacts/a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922");
+       }
        const modelRoot=gltf.scene;
        const originalBounds=new THREE.Box3().setFromObject(modelRoot);
        const originalSize=originalBounds.getSize(new THREE.Vector3());
@@ -359,7 +364,7 @@ async function boot(){
        const scaledBounds=new THREE.Box3().setFromObject(modelRoot);
        const center=scaledBounds.getCenter(new THREE.Vector3());
        modelRoot.position.set(-center.x,-.43-scaledBounds.min.y+.025,-center.z);
-       modelRoot.traverse(object=>{const mesh=object as THREE.Mesh;if(!mesh.isMesh)return;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=true;const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];for(const material of materials){const physical=material as THREE.MeshStandardMaterial;if("envMapIntensity" in physical)physical.envMapIntensity=1.1;}});
+       modelRoot.traverse(object=>{const mesh=object as THREE.Mesh;if(!mesh.isMesh)return;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=true;const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];for(const material of materials){const physical=material as THREE.MeshStandardMaterial;if("envMapIntensity" in physical)physical.envMapIntensity=1.1;if(physical.color)physical.color.set(carInfo.paintColor);}});
        const mixer=gltf.animations.length?new THREE.AnimationMixer(modelRoot):null;
        if(mixer){const drive=gltf.animations.find(clip=>clip.name.toLowerCase().includes("drive"))||gltf.animations[0];mixer.clipAction(drive).play();}
        cached={root:modelRoot,mixer};carModelCache.set(carId,cached);
