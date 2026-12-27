@@ -40,7 +40,7 @@ export function createCareerState(saved) {
     money: Number.isFinite(source.money) ? Math.max(0, Math.floor(source.money)) : 5000,
     ownedCars,
     selectedCarId,
-    missionIndex: Math.max(0, Math.min(MISSIONS.length - 1, Math.floor(source.missionIndex || 0))),
+    missionIndex: Math.max(0, Math.min(MISSIONS.length, Math.floor(source.missionIndex || 0))),
     missionProgress: Math.max(0, Number(source.missionProgress) || 0),
     missionComplete: Boolean(source.missionComplete),
     completedMissions: Array.isArray(source.completedMissions) ? source.completedMissions.filter(n => Number.isInteger(n) && n > 0 && n <= 100) : [],
@@ -50,7 +50,7 @@ export function createCareerState(saved) {
 }
 
 export function getCurrentMission(state) {
-  return MISSIONS[Math.min(state.missionIndex, MISSIONS.length - 1)];
+  return MISSIONS[state.missionIndex];
 }
 
 export function tickCareer(state, metrics) {
