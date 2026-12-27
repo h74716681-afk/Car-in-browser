@@ -39,10 +39,10 @@ async function boot(){
  for(const x of [-.72,.72]){const mirror=new THREE.Mesh(new THREE.BoxGeometry(.22,.13,.3),paint);mirror.position.set(x*1.42,1.28,.72);car.add(mirror);}
  const exhaustMat=new THREE.MeshStandardMaterial({color:0x9ba4aa,metalness:.9,roughness:.2});
  for(const x of [-.62,.62]){const ex=new THREE.Mesh(new THREE.CylinderGeometry(.075,.09,.22,10),exhaustMat);ex.rotation.x=Math.PI/2;ex.position.set(x,.48,-2.2);car.add(ex);}
- const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,.45,12).setLinearDamping(.08).setAngularDamping(4).setCcdEnabled(true));rb.setAdditionalMass(1150,true);world.createCollider(RAPIER.ColliderDesc.cuboid(1.05,.45,2.12).setFriction(1.15).setRestitution(.02),rb);
+ const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,.45,12).setLinearDamping(.08).setAngularDamping(4).setCcdEnabled(true));rb.setAdditionalMass(1150,true);world.createCollider(RAPIER.ColliderDesc.cuboid(1.05,.72,2.12).setTranslation(0,.45,0).setFriction(1.15).setRestitution(.02),rb);
  const keys=new Set<string>();
  const preventCodes=new Set(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","ShiftLeft","ShiftRight"]);
- function resetCar(){rb.setTranslation({x:0,y:1.2,z:12},true);rb.setRotation({x:0,y:0,z:0,w:1},true);rb.setLinvel({x:0,y:0,z:0},true);rb.setAngvel({x:0,y:0,z:0},true);driveSpeed=0;velocity.set(0,0,0);yaw=0;keys.clear();}
+ function resetCar(){rb.setTranslation({x:0,y:.45,z:12},true);rb.setRotation({x:0,y:0,z:0,w:1},true);rb.setLinvel({x:0,y:0,z:0},true);rb.setAngvel({x:0,y:0,z:0},true);driveSpeed=0;steeringAngle=0;visualPitch=0;visualRoll=0;velocity.set(0,0,0);yaw=0;keys.clear();}
  resetButton.addEventListener("click",resetCar);
  addEventListener("keydown",e=>{keys.add(e.code);if(e.code==="KeyC")toggleCamera();if(e.code==="KeyR")resetCar();if(preventCodes.has(e.code))e.preventDefault();},{passive:false});
  addEventListener("keyup",e=>keys.delete(e.code));
@@ -62,6 +62,8 @@ async function boot(){
  cameraButton.addEventListener("click",toggleCamera);
  const forward=new THREE.Vector3(),right=new THREE.Vector3(),velocity=new THREE.Vector3(),target=new THREE.Vector3(),look=new THREE.Vector3();
  const clock=new THREE.Clock();
+ let physicsAccumulator=0;
+ const physicsStep=1/240;
  let driveSpeed=0;
  let yaw=0;
  let steeringAngle=0;
@@ -98,7 +100,8 @@ async function boot(){
    rb.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);
    const verticalVelocity=rb.linvel().y;
    rb.setLinvel({x:velocity.x,y:verticalVelocity,z:velocity.z},true);
-   for(let substep=0;substep<4;substep++)world.step();
+   physicsAccumulator+=dt;
+   while(physicsAccumulator>=physicsStep){world.step();physicsAccumulator-=physicsStep;}
    const p=rb.translation(),r=rb.rotation(),resolved=rb.linvel();
    velocity.set(resolved.x,0,resolved.z);
    driveSpeed=velocity.dot(forward);
