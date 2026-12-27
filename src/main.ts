@@ -5,6 +5,8 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { SSAOPass } from "three/examples/jsm/postprocessing/SSAOPass.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Sky } from "three/examples/jsm/objects/Sky.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
@@ -14,6 +16,7 @@ import { createProceduralSurfaceMaps, createProceduralAtlas } from "./procedural
 import { getCameraShake } from "./cameraEffects.js";
 import { EngineAudio } from "./audioEngine.js";
 import { getGraphicsPreset } from "./graphicsSettings.js";
+import { CAR_CATALOG, MISSIONS, createCareerState, getCurrentMission, tickCareer, claimMission, buyCar, sellCar, selectCar } from "./career.js";
 import "./style.css";
 
 const mount=document.querySelector<HTMLDivElement>("#game")!;
@@ -32,6 +35,26 @@ const minimap=document.querySelector<HTMLCanvasElement>("#minimap")!;
 const mapContext=minimap.getContext("2d")!;
 const renderDistanceInput=document.querySelector<HTMLInputElement>("#render-distance")!;
 const renderDistanceValue=document.querySelector<HTMLOutputElement>("#render-distance-value")!;
+const careerButton=document.querySelector<HTMLButtonElement>("#career-button")!;
+const careerPanel=document.querySelector<HTMLElement>("#career-panel")!;
+const careerClose=document.querySelector<HTMLButtonElement>("#career-close")!;
+const careerMoney=document.querySelector<HTMLElement>("#career-money")!;
+const missionCount=document.querySelector<HTMLElement>("#mission-count")!;
+const missionTitle=document.querySelector<HTMLElement>("#mission-title")!;
+const missionDescription=document.querySelector<HTMLElement>("#mission-description")!;
+const missionProgress=document.querySelector<HTMLElement>("#mission-progress")!;
+const missionProgressBar=document.querySelector<HTMLElement>("#mission-progress-bar")!;
+const missionReward=document.querySelector<HTMLElement>("#mission-reward")!;
+const missionClaimButton=document.querySelector<HTMLButtonElement>("#mission-claim")!;
+const garageSelect=document.querySelector<HTMLSelectElement>("#garage-select")!;
+const carBuyButton=document.querySelector<HTMLButtonElement>("#car-buy")!;
+const carSellButton=document.querySelector<HTMLButtonElement>("#car-sell")!;
+const garageStatus=document.querySelector<HTMLElement>("#garage-status")!;
+const garageCarInfo=document.querySelector<HTMLElement>("#garage-car-info")!;
+const careerCompleted=document.querySelector<HTMLElement>("#career-completed")!;
+const careerDistance=document.querySelector<HTMLElement>("#career-distance")!;
+const careerBestSpeed=document.querySelector<HTMLElement>("#career-best-speed")!;
+
 async function boot(){
  await RAPIER.init();
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bbbd0);scene.fog=new THREE.FogExp2(0x9bbbd0,.00155);const volumetricFogUniforms={time:{value:0},density:{value:.45}};
