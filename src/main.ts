@@ -27,6 +27,8 @@ const qualitySelect=document.querySelector<HTMLSelectElement>("#graphics-quality
 const fpsToggle=document.querySelector<HTMLInputElement>("#fps-toggle")!;
 const shadowsToggle=document.querySelector<HTMLInputElement>("#shadows-toggle")!;
 const fpsCounter=document.querySelector<HTMLElement>("#fps-counter")!;
+const minimap=document.querySelector<HTMLCanvasElement>("#minimap")!;
+const mapContext=minimap.getContext("2d")!;
 async function boot(){
  await RAPIER.init();
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bbbd0);scene.fog=new THREE.FogExp2(0x9bbbd0,.00155);const volumetricFogUniforms={time:{value:0},density:{value:.45}};
@@ -115,7 +117,7 @@ async function boot(){
  const audio=new EngineAudio();addEventListener("pointerdown",()=>void audio.unlock(),{once:true});addEventListener("keydown",()=>void audio.unlock(),{once:true});addEventListener("pagehide",()=>audio.dispose(),{once:true});
  const clock=new THREE.Clock();
  const savedFps=localStorage.getItem("motorverse-fps");if(savedFps!==null)fpsToggle.checked=savedFps==="true";fpsCounter.hidden=!fpsToggle.checked;const savedShadows=localStorage.getItem("motorverse-shadows");if(savedShadows!==null)shadowsToggle.checked=savedShadows==="true";renderer.shadowMap.enabled=shadowsToggle.checked;
- let fpsFrames=0,fpsLast=performance.now();
+ let fpsFrames=0,fpsLast=performance.now();let minimapLast=0;
  let physicsAccumulator=0;
  const physicsStep=1/240;
  let driveSpeed=0;
@@ -142,6 +144,7 @@ async function boot(){
    velocity.set(resolved.x,0,resolved.z);
    forward.set(0,0,1).applyQuaternion(new THREE.Quaternion(r.x,r.y,r.z,r.w));
    driveSpeed=velocity.dot(forward);
+   if(performance.now()-minimapLast>120){minimapLast=performance.now();const size=minimap.width,scale=size/3000,ctx=mapContext;ctx.clearRect(0,0,size,size);ctx.fillStyle="#101d25";ctx.fillRect(0,0,size,size);ctx.strokeStyle="#788b91";ctx.lineWidth=2;for(const lane of [-900,-600,-300,0,300,600,900]){const sx=size/2+(lane-p.x)*scale,sy=size/2-(lane-p.z)*scale;ctx.beginPath();ctx.moveTo(sx,0);ctx.lineTo(sx,size);ctx.stroke();ctx.beginPath();ctx.moveTo(0,sy);ctx.lineTo(size,sy);ctx.stroke();}ctx.strokeStyle="#d7c9a2";ctx.lineWidth=1;ctx.strokeRect(1,1,size-2,size-2);const heading=Math.atan2(forward.x,forward.z);ctx.save();ctx.translate(size/2,size/2);ctx.rotate(heading);ctx.fillStyle="#ff4a4a";ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(6,7);ctx.lineTo(0,4);ctx.lineTo(-6,7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();ctx.fillStyle="#d9e8ed";ctx.font="bold 9px system-ui";ctx.fillText("WORLD MAP",7,13);}
    if(p.y< -5)resetCar();
    car.position.set(p.x,p.y,p.z);contactShadow.position.y=Math.max(.02,-p.y+.025);
    car.quaternion.set(r.x,r.y,r.z,r.w);
