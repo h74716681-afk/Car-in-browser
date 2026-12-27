@@ -124,3 +124,7 @@
 .loading-footer{display:flex;justify-content:space-between;margin-top:10px;color:#8197a7;font:700 9px ui-monospace,monospace;letter-spacing:.12em}.loading-footer b{color:#bdeeff;font-size:11px}.loading-note{display:block;margin-top:22px;color:#6f8595;font-size:9px;letter-spacing:.04em}
 @keyframes loading-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.loading-ring,.loading-ring:after{animation:none}#loading,.loading-progress span{transition:none}}
+
+/* Small unobtrusive status while distant city chunks are prepared. */
+#world-stream-status{position:fixed;z-index:30;top:12px;left:50%;transform:translateX(-50%);padding:7px 12px;border:1px solid #8fd8ff55;border-radius:999px;background:#07131de8;color:#c9efff;font:700 9px ui-monospace,monospace;letter-spacing:.12em;box-shadow:0 5px 22px #0008;pointer-events:none;backdrop-filter:blur(10px)}
+#world-stream-status[hidden]{display:none}
