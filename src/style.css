@@ -31,3 +31,7 @@
   #fps-counter{top:54px}
   #settings-panel{top:60px}
 }
+
+#minimap{position:fixed;top:78px;left:18px;width:148px;height:148px;border-radius:12px;border:1px solid #9bdcff66;background:#08131dcc;box-shadow:0 12px 38px #0008;pointer-events:none;opacity:.92}
+@media(hover:none),(max-width:900px){#minimap{top:72px;left:12px;width:112px;height:112px;border-radius:10px}}
+@media(max-height:500px){#minimap{top:8px;left:12px;width:92px;height:92px}}
