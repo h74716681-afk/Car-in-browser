@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
-import { getSteeringState, applyBrakeAndGrip } from "./vehicleDynamics.js";\nimport { isRoadCorridor } from "./worldPlacement.js";
+import { getSteeringState, applyBrakeAndGrip } from "./vehicleDynamics.js";
+import { isRoadCorridor } from "./worldPlacement.js";
 import "./style.css";
 
 const mount=document.querySelector<HTMLDivElement>("#game")!;
@@ -19,7 +20,9 @@ async function boot(){
  const floor=world.createRigidBody(RAPIER.RigidBodyDesc.fixed()); world.createCollider(RAPIER.ColliderDesc.cuboid(600,.2,600).setTranslation(0,-.2,0),floor);
  const roadMat=new THREE.MeshStandardMaterial({color:0x252c32,roughness:.92}); const lineMat=new THREE.MeshBasicMaterial({color:0xe5dfc4});
  function road(x:number,z:number,w:number,d:number){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.08,d),roadMat);m.position.set(x,.02,z);scene.add(m);const horizontal=w>d;const n=Math.floor((horizontal?w:d)/8);for(let i=-n/2;i<n/2;i++){const mark=new THREE.Mesh(new THREE.BoxGeometry(horizontal?3:.13,.025,horizontal?.13:3),lineMat);mark.position.set(x+(horizontal?i*8:0),.07,z+(horizontal?0:i*8));scene.add(mark);}}
- road(0,0,900,18);road(0,110,900,18);road(0,-110,900,18);road(0,0,18,900);road(110,0,18,900);road(-110,0,18,900);\n // Keep procedural props outside every road corridor, not just the central intersection.\n 
+ road(0,0,900,18);road(0,110,900,18);road(0,-110,900,18);road(0,0,18,900);road(110,0,18,900);road(-110,0,18,900);
+ // Keep procedural props outside every road corridor, not just the central intersection.
+ 
  const mats=[0x65727d,0x89939a,0x3d5668,0x9b8d7b,0x4c5961].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.8}));
  for(let x=-390;x<=390;x+=42)for(let z=-390;z<=390;z+=42){if(Math.abs(x)<145&&Math.abs(z)<145||isRoadCorridor(x,z,18)||Math.random()<.17)continue;const h=12+Math.random()*55;const width=17+Math.random()*13;const depth=17+Math.random()*13;const b=new THREE.Mesh(new THREE.BoxGeometry(width,h,depth),mats[Math.floor(Math.random()*mats.length)]);b.position.set(x,h/2,z);b.castShadow=true;scene.add(b);const obstacle=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,h/2,z));world.createCollider(RAPIER.ColliderDesc.cuboid(width/2,h/2,depth/2).setFriction(.9),obstacle);}
  const treeMat=new THREE.MeshStandardMaterial({color:0x28543b}); const trunkMat=new THREE.MeshStandardMaterial({color:0x574333}); for(let i=0;i<300;i++){const x=(Math.random()-.5)*1100,z=(Math.random()-.5)*1100;if((Math.abs(x)<170&&Math.abs(z)<170)||isRoadCorridor(x,z,19))continue;const t=new THREE.Mesh(new THREE.CylinderGeometry(.3,.45,3,6),trunkMat);t.position.set(x,1.5,z);scene.add(t);const trunkBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,1.5,z));world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setFriction(.85),trunkBody);const c=new THREE.Mesh(new THREE.SphereGeometry(2.8,7,6),treeMat);c.position.set(x,4,z);scene.add(c);}
