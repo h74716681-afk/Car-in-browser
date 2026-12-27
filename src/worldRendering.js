@@ -2,7 +2,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export function getLodTier(distance, quality = "medium") {
   const d = Math.max(0, distance);
-  const scale = quality === "low" ? 0.55 : quality === "high" ? 1.35 : 1;
+  const scale = quality === "low" ? 0.25 : quality === "high" ? 1.35 : 1;
   if (d < 55 * scale) return 0;
   if (d < 190 * scale) return 1;
   return 2;
