@@ -14,4 +14,6 @@ test("graphics presets range from battery-friendly low to high-detail extreme wi
   }
   assert.equal(getGraphicsPreset("extreme").pixelRatio, 1.6);
   assert.equal(getGraphicsPreset("low").ambientOcclusion, false);
+  assert.equal(getGraphicsPreset("low").motionBlur, false);
+  assert.equal(getGraphicsPreset("high").motionBlur, true);
 });
