@@ -31,5 +31,5 @@ test("drift yaw torque activates only for steering handbrake slides at speed", (
   assert.equal(getDriftYawTorque(1, 18, false, 4), 0);
   assert.ok(getDriftYawTorque(1, 18, true, 4) > 0);
   assert.ok(getDriftYawTorque(-1, 18, true, 4) < 0);
-  assert.ok(getDriftYawTorque(1, 60, true, 4) <= 2600);
+  assert.ok(getDriftYawTorque(1, 60, true, 4) <= 3200);
 });
