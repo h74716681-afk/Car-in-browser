@@ -7,7 +7,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
 import { createSeededRandom, getLodTier, quantizeAttributeValue } from "./worldRendering.js";
-import { createProceduralSurfaceMaps } from "./proceduralMaterials.js";
+import { createProceduralSurfaceMaps, createProceduralAtlas } from "./proceduralMaterials.js";
 import { getCameraShake } from "./cameraEffects.js";
 import { EngineAudio } from "./audioEngine.js";
 import "./style.css";
@@ -34,7 +34,7 @@ async function boot(){
  // Keep procedural props outside every road corridor, not just the central intersection.
  
  const random=createSeededRandom(20261227);
- const mats=[0x65727d,0x89939a,0x3d5668,0x9b8d7b,0x4c5961].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.8}));
+ const mats=[0x65727d,0x89939a,0x3d5668,0x9b8d7b,0x4c5961].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.8}));const atlasData=createProceduralAtlas(128,4,20261227);const atlasPixels=new Uint8Array(atlasData.pixels.length);atlasPixels.set(atlasData.pixels);const atlasTexture=new THREE.DataTexture(atlasPixels,atlasData.size,atlasData.size,THREE.RGBAFormat);atlasTexture.colorSpace=THREE.SRGBColorSpace;atlasTexture.needsUpdate=true;mats.forEach((material,index)=>{const tile=atlasTexture.clone();tile.offset.set((index%atlasData.tiles)/atlasData.tiles,Math.floor(index/atlasData.tiles)/atlasData.tiles);tile.repeat.set(1/atlasData.tiles,1/atlasData.tiles);tile.needsUpdate=true;material.map=tile;material.needsUpdate=true;});
  const buildingGroups=mats.map(()=>[] as Array<{x:number;z:number;h:number;w:number;d:number}>);
  for(let x=-390;x<=390;x+=42)for(let z=-390;z<=390;z+=42){if(Math.abs(x)<145&&Math.abs(z)<145||isRoadCorridor(x,z,18)||random()<.17)continue;const h=12+random()*55;const width=17+random()*13;const depth=17+random()*13;const materialIndex=Math.floor(random()*mats.length);buildingGroups[materialIndex].push({x,z,h,w:width,d:depth});const obstacle=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,h/2,z));world.createCollider(RAPIER.ColliderDesc.cuboid(width/2,h/2,depth/2).setFriction(.9),obstacle);}
  const quantizeGeometry=(geometry:THREE.BufferGeometry)=>{const position=geometry.getAttribute("position") as THREE.BufferAttribute;for(let i=0;i<position.count;i++)position.setXYZ(i,quantizeAttributeValue(position.getX(i)),quantizeAttributeValue(position.getY(i)),quantizeAttributeValue(position.getZ(i)));position.needsUpdate=true;geometry.computeVertexNormals();};
