@@ -32,7 +32,7 @@ export function applyBrakeAndGrip(forwardSpeed, lateralSpeed, serviceBrake, hand
     nextForward = Math.sign(forwardSpeed) * Math.max(0, Math.abs(forwardSpeed) - handbrakeDrag);
   }
 
-  const lateralGrip = handbrake ? 0.45 : 7.5;
+  const lateralGrip = handbrake ? 0.35 : 11.5;
   const nextLateral = lateralSpeed * Math.max(0, 1 - lateralGrip * step);
   return { forwardSpeed: nextForward, lateralSpeed: nextLateral };
 }
