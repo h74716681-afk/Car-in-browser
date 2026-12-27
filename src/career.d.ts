@@ -3,7 +3,7 @@ export interface CareerState {
   missionProgress: number; missionComplete: boolean; completedMissions: number[];
   totalDistance: number; bestSpeed: number;
 }
-export const CAR_CATALOG: Array<{id:string;name:string;model:string;price:number;power:number;grip:number;handling:number;className:string}>;
+export const CAR_CATALOG: Array<{id:string;name:string;model:string;paintColor:string;price:number;power:number;grip:number;handling:number;className:string}>;
 export const MISSIONS: Array<{id:number;type:string;title:string;description:string;target:number;reward:number}>;
 export function createCareerState(saved?: unknown): CareerState;
 export function getCurrentMission(state: CareerState): typeof MISSIONS[number];
