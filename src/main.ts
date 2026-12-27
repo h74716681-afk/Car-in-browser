@@ -23,7 +23,64 @@ async function boot(){
  const treeMat=new THREE.MeshStandardMaterial({color:0x28543b}); const trunkMat=new THREE.MeshStandardMaterial({color:0x574333}); for(let i=0;i<300;i++){const x=(Math.random()-.5)*1100,z=(Math.random()-.5)*1100;if(Math.abs(x)<170&&Math.abs(z)<170)continue;const t=new THREE.Mesh(new THREE.CylinderGeometry(.3,.45,3,6),trunkMat);t.position.set(x,1.5,z);scene.add(t);const c=new THREE.Mesh(new THREE.SphereGeometry(2.8,7,6),treeMat);c.position.set(x,4,z);scene.add(c);}
  const car=new THREE.Group();scene.add(car);const paint=new THREE.MeshStandardMaterial({color:0xb81724,metalness:.8,roughness:.25});const dark=new THREE.MeshStandardMaterial({color:0x101820,metalness:.3});const glass=new THREE.MeshPhysicalMaterial({color:0x162d3c,roughness:.1,transparent:true,opacity:.9});const body=new THREE.Mesh(new THREE.BoxGeometry(2.15,.62,4.35),paint);body.position.y=.82;body.castShadow=true;car.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.72,2.05),glass);cabin.position.set(0,1.43,-.25);car.add(cabin);const wheelGeo=new THREE.CylinderGeometry(.43,.43,.28,20);wheelGeo.rotateZ(Math.PI/2);const wheels:THREE.Mesh[]=[];for(const x of [-1.12,1.12])for(const z of [-1.35,1.35]){const w=new THREE.Mesh(wheelGeo,dark);w.position.set(x,.48,z);car.add(w);wheels.push(w);}
  const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,1.2,12).setLinearDamping(.65).setAngularDamping(2.8).setCcdEnabled(true));rb.setAdditionalMass(1150,true);world.createCollider(RAPIER.ColliderDesc.cuboid(1.05,.45,2.12).setFriction(1.3),rb);
- const keys=new Set<string>();addEventListener("keydown",e=>{keys.add(e.code);if(e.code==="KeyC")toggleCamera();if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();});addEventListener("keyup",e=>keys.delete(e.code));document.querySelectorAll<HTMLButtonElement>("[data-key]").forEach(b=>{const k=b.dataset.key!;const down=(e:Event)=>{e.preventDefault();keys.add(k);};const up=(e:Event)=>{e.preventDefault();keys.delete(k);};b.addEventListener("pointerdown",down);b.addEventListener("pointerup",up);b.addEventListener("pointercancel",up);b.addEventListener("pointerleave",up);});let mode=0;function toggleCamera(){mode=(mode+1)%2;cameraButton.textContent=mode?"CAMERA: HOOD":"CAMERA: CHASE";}cameraButton.addEventListener("click",toggleCamera);
- const forward=new THREE.Vector3(),target=new THREE.Vector3(),look=new THREE.Vector3();const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.033);const throttle=(keys.has("ArrowUp")||keys.has("KeyW")?1:0)-(keys.has("ArrowDown")||keys.has("KeyS")?1:0);const steer=(keys.has("ArrowRight")||keys.has("KeyD")?1:0)-(keys.has("ArrowLeft")||keys.has("KeyA")?1:0);const brake=keys.has("Space");const v=rb.linvel(),q0=rb.rotation();const q=new THREE.Quaternion(q0.x,q0.y,q0.z,q0.w);forward.set(0,0,1).applyQuaternion(q);const fs=v.x*forward.x+v.z*forward.z;const speed=Math.hypot(v.x,v.z);if(throttle && speed < 55)rb.applyImpulse({x:forward.x*throttle*(brake?0:9200)*dt,y:0,z:forward.z*throttle*(brake?0:9200)*dt},true);if(brake&&speed>.2)rb.applyImpulse({x:-v.x*7200*dt,y:0,z:-v.z*7200*dt},true);if(speed>1)rb.applyTorqueImpulse({x:0,y:-Math.min(speed/12,1)*steer*(fs>=0?1:-1)*7200*dt,z:0},true);const right=new THREE.Vector3(1,0,0).applyQuaternion(q);const lateral=v.x*right.x+v.z*right.z;rb.applyImpulse({x:-right.x*lateral*6.5*dt,y:0,z:-right.z*lateral*6.5*dt},true);world.step();const p=rb.translation(),r=rb.rotation();car.position.set(p.x,p.y,p.z);car.quaternion.set(r.x,r.y,r.z,r.w);wheels.forEach(w=>w.rotation.x-=fs*dt*1.8);speedEl.textContent=String(Math.round(speed*3.6)).padStart(3,"0");target.set(0,mode?2.15:5.3,mode?1:-10.5).applyQuaternion(car.quaternion).add(car.position);camera.position.lerp(target,mode?.35:1-Math.pow(.001,dt));look.copy(car.position).add(mode?forward.clone().multiplyScalar(18):new THREE.Vector3(0,1.1,0));camera.lookAt(look);renderer.render(scene,camera);}animate();loading.remove();addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+ const keys=new Set<string>();
+ const preventCodes=new Set(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"]);
+ addEventListener("keydown",e=>{keys.add(e.code);if(e.code==="KeyC")toggleCamera();if(preventCodes.has(e.code))e.preventDefault();},{passive:false});
+ addEventListener("keyup",e=>keys.delete(e.code));
+ addEventListener("blur",()=>keys.clear());
+ document.querySelectorAll<HTMLButtonElement>("[data-key]").forEach(b=>{
+   const k=b.dataset.key!;
+   const down=(e:Event)=>{e.preventDefault();keys.add(k);};
+   const up=(e:Event)=>{e.preventDefault();keys.delete(k);};
+   b.addEventListener("pointerdown",down);
+   b.addEventListener("pointerup",up);
+   b.addEventListener("pointercancel",up);
+   b.addEventListener("lostpointercapture",up);
+   b.addEventListener("contextmenu",e=>e.preventDefault());
+ });
+ let mode=0;
+ function toggleCamera(){mode=(mode+1)%2;cameraButton.textContent=mode?"CAMERA: HOOD":"CAMERA: CHASE";}
+ cameraButton.addEventListener("click",toggleCamera);
+ const forward=new THREE.Vector3(),target=new THREE.Vector3(),look=new THREE.Vector3();
+ const clock=new THREE.Clock();
+ let driveSpeed=0;
+ let yaw=0;
+ function animate(){
+   requestAnimationFrame(animate);
+   const dt=Math.min(clock.getDelta(),.033);
+   const throttle=(keys.has("ArrowUp")||keys.has("KeyW")?1:0)-(keys.has("ArrowDown")||keys.has("KeyS")?1:0);
+   const steer=(keys.has("ArrowRight")||keys.has("KeyD")?1:0)-(keys.has("ArrowLeft")||keys.has("KeyA")?1:0);
+   const braking=keys.has("Space");
+   const oldVel=rb.linvel();
+   const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
+   forward.set(0,0,1).applyQuaternion(rotation);
+   if(throttle!==0){
+     driveSpeed+=throttle*(throttle>0?17:11)*dt;
+   } else {
+     driveSpeed*=Math.max(0,1-1.8*dt);
+   }
+   if(braking) driveSpeed*=Math.max(0,1-7*dt);
+   driveSpeed=THREE.MathUtils.clamp(driveSpeed,-12,48);
+   const steeringStrength=.25+Math.min(Math.abs(driveSpeed)/12,1)*1.45;
+   if(Math.abs(driveSpeed)>.15) yaw+=steer*steeringStrength*Math.sign(driveSpeed)*dt;
+   const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
+   rb.setRotation({x:q.x,y:q.y,z:q.z,w:q.w},true);
+   forward.set(0,0,1).applyQuaternion(q);
+   rb.setLinvel({x:forward.x*driveSpeed,y:oldVel.y,z:forward.z*driveSpeed},true);
+   world.step();
+   const p=rb.translation(),r=rb.rotation();
+   car.position.set(p.x,p.y,p.z);
+   car.quaternion.set(r.x,r.y,r.z,r.w);
+   wheels.forEach(w=>w.rotation.x-=driveSpeed*dt*1.8);
+   speedEl.textContent=String(Math.round(Math.abs(driveSpeed)*3.6)).padStart(3,"0");
+   target.set(0,mode?2.15:5.3,mode?1:-10.5).applyQuaternion(car.quaternion).add(car.position);
+   camera.position.lerp(target,mode?.35:1-Math.pow(.001,dt));
+   look.copy(car.position).add(mode?forward.clone().multiplyScalar(18):new THREE.Vector3(0,1.1,0));
+   camera.lookAt(look);
+   renderer.render(scene,camera);
+ }
+ animate();
+ loading.remove();
+ addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 }
 boot().catch(e=>{console.error(e);loading.textContent="GAME FAILED TO START";});
