@@ -17,3 +17,10 @@ export function getDriftGrip(isRear, handbrake, baseGrip) {
 export function getHandbrakeBrakeForce(speed) {
   return Math.min(400, Math.abs(speed) * 180);
 }
+
+export function getDriftYawTorque(steering, speed, handbrake, groundedWheels) {
+  if (!handbrake || groundedWheels < 2 || Math.abs(steering) < 0.05 || Math.abs(speed) < 4) return 0;
+  const speedFactor = clamp((Math.abs(speed) - 4) / 16, 0, 1);
+  const magnitude = Math.min(2600, 700 + speedFactor * 1900);
+  return clamp(steering, -1, 1) * magnitude;
+}
