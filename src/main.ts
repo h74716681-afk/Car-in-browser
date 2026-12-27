@@ -1,4 +1,7 @@
 import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
@@ -17,7 +20,7 @@ async function boot(){
  await RAPIER.init();
  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bbbd0); scene.fog=new THREE.Fog(0x9bbbd0,100,520);
  const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,900);
- const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.toneMapping=THREE.ACESFilmicToneMapping; mount.appendChild(renderer.domElement);
+ const mobileQuality=matchMedia("(max-width: 900px), (pointer: coarse)").matches;const renderer=new THREE.WebGLRenderer({antialias:!mobileQuality,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,mobileQuality?1.1:1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;mount.appendChild(renderer.domElement);const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),mobileQuality?.22:.42,.35,.88);composer.addPass(bloomPass);
  scene.add(new THREE.HemisphereLight(0xc8e5ff,0x435044,1.7)); const sun=new THREE.DirectionalLight(0xffedcf,3); sun.position.set(-100,150,70); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
  const world=new RAPIER.World({x:0,y:-9.81,z:0}); world.timestep=1/240;
  const surfaceData=createProceduralSurfaceMaps(64,2026);const normalPixels=new Uint8Array(surfaceData.normal.length);normalPixels.set(surfaceData.normal);const roughnessPixels=new Uint8Array(surfaceData.roughness.length);roughnessPixels.set(surfaceData.roughness);const normalTexture=new THREE.DataTexture(normalPixels,surfaceData.size,surfaceData.size,THREE.RGBAFormat);normalTexture.wrapS=normalTexture.wrapT=THREE.RepeatWrapping;normalTexture.repeat.set(48,48);normalTexture.needsUpdate=true;const roughnessTexture=new THREE.DataTexture(roughnessPixels,surfaceData.size,surfaceData.size,THREE.RGBAFormat);roughnessTexture.wrapS=roughnessTexture.wrapT=THREE.RepeatWrapping;roughnessTexture.repeat.set(48,48);roughnessTexture.needsUpdate=true;const groundMaterial=new THREE.MeshStandardMaterial({color:0x536451,roughness:.95,normalMap:normalTexture,roughnessMap:roughnessTexture});groundMaterial.normalScale.set(.22,.22);const ground=new THREE.Mesh(new THREE.PlaneGeometry(1200,1200),groundMaterial); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
@@ -122,10 +125,10 @@ async function boot(){
    look.copy(car.position).add(mode?forward.clone().multiplyScalar(18):new THREE.Vector3(0,1.1,0));
    camera.lookAt(look);
    updateTreeLod(performance.now());
-   renderer.render(scene,camera);
+   composer.render();
  }
  animate();
  loading.remove();
- addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+ addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);});
 }
 boot().catch(e=>{console.error(e);loading.textContent="GAME FAILED TO START";});
