@@ -87,13 +87,15 @@ export class ArcadeVehicleController {
       const spring=calculateSuspensionForce(hit.compression,compressionVelocity,SPRING_RATE,DAMPER_RATE,28000);
       const normalForce=Math.max(0,spring+anti[i]);
       if(normalForce>0)this.body.addForceAtPoint(scale(up,normalForce),hit.point,true);
-      const isInner=input.steering>=0?!a.left:a.left;\n      const steering=a.front?(isInner?ack.inner:ack.outer):0;
+      const isInner=input.steering>=0?!a.left:a.left;
+      const steering=a.front?(isInner?ack.inner:ack.outer):0;
       this.wheels[i].steering=steering;
       const wheelForward=rotate({x:Math.sin(steering),y:0,z:Math.cos(steering)},q);
       const wheelRight=rotate({x:Math.cos(steering),y:0,z:-Math.sin(steering)},q);
       const vLong=dot(wheelVelocity,wheelForward), vLat=dot(wheelVelocity,wheelRight);
       const grip=getWheelGrip(!a.front,input.handbrake,TYRE_GRIP)*normalForce;
-      const engineFade=Math.max(0.12,1-Math.abs(speed)/48);\n      let drive=input.throttle*ENGINE_FORCE*engineFade/4;
+      const engineFade=Math.max(0.12,1-Math.abs(speed)/48);
+      let drive=input.throttle*ENGINE_FORCE*engineFade/4;
       if(input.brake)drive-=Math.sign(vLong)*Math.min(BRAKE_FORCE/4,Math.abs(vLong)*1800);
       if(input.handbrake&&!a.front)drive-=Math.sign(vLong)*Math.min(BRAKE_FORCE/3,Math.abs(vLong)*2400);
       const tyre=clampFrictionCircle(drive,-vLat*1850,grip);
