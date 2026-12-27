@@ -1,7 +1,15 @@
 import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
+import { createSeededRandom, getLodTier, quantizeAttributeValue } from "./worldRendering.js";
+import { createProceduralSurfaceMaps, createProceduralAtlas } from "./proceduralMaterials.js";
+import { getCameraShake } from "./cameraEffects.js";
+import { EngineAudio } from "./audioEngine.js";
 import "./style.css";
 
 const mount=document.querySelector<HTMLDivElement>("#game")!;
@@ -11,22 +19,39 @@ const cameraButton=document.querySelector<HTMLButtonElement>("#camera")!;
 const resetButton=document.querySelector<HTMLButtonElement>("#reset")!;
 async function boot(){
  await RAPIER.init();
- const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bbbd0); scene.fog=new THREE.Fog(0x9bbbd0,100,520);
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bbbd0);scene.fog=new THREE.FogExp2(0x9bbbd0,.00155);
  const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,900);
- const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.toneMapping=THREE.ACESFilmicToneMapping; mount.appendChild(renderer.domElement);
+ const mobileQuality=matchMedia("(max-width: 900px), (pointer: coarse)").matches;const renderer=new THREE.WebGLRenderer({antialias:!mobileQuality,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio,mobileQuality?1.1:1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;mount.appendChild(renderer.domElement);const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),mobileQuality?.22:.42,.35,.88);composer.addPass(bloomPass);
  scene.add(new THREE.HemisphereLight(0xc8e5ff,0x435044,1.7)); const sun=new THREE.DirectionalLight(0xffedcf,3); sun.position.set(-100,150,70); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
  const world=new RAPIER.World({x:0,y:-9.81,z:0}); world.timestep=1/240;
- const ground=new THREE.Mesh(new THREE.PlaneGeometry(1200,1200),new THREE.MeshStandardMaterial({color:0x536451,roughness:1})); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+ const surfaceData=createProceduralSurfaceMaps(64,2026);const normalPixels=new Uint8Array(surfaceData.normal.length);normalPixels.set(surfaceData.normal);const roughnessPixels=new Uint8Array(surfaceData.roughness.length);roughnessPixels.set(surfaceData.roughness);const normalTexture=new THREE.DataTexture(normalPixels,surfaceData.size,surfaceData.size,THREE.RGBAFormat);normalTexture.wrapS=normalTexture.wrapT=THREE.RepeatWrapping;normalTexture.repeat.set(48,48);normalTexture.needsUpdate=true;const roughnessTexture=new THREE.DataTexture(roughnessPixels,surfaceData.size,surfaceData.size,THREE.RGBAFormat);roughnessTexture.wrapS=roughnessTexture.wrapT=THREE.RepeatWrapping;roughnessTexture.repeat.set(48,48);roughnessTexture.needsUpdate=true;const groundGeometry=new THREE.PlaneGeometry(1200,1200);groundGeometry.setAttribute("uv2",groundGeometry.attributes.uv);const groundMaterial=new THREE.MeshStandardMaterial({color:0x536451,roughness:.95,normalMap:normalTexture,roughnessMap:roughnessTexture,aoMap:roughnessTexture,aoMapIntensity:.28});groundMaterial.normalScale.set(.22,.22);const ground=new THREE.Mesh(groundGeometry,groundMaterial); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
  const floor=world.createRigidBody(RAPIER.RigidBodyDesc.fixed()); world.createCollider(RAPIER.ColliderDesc.cuboid(600,.2,600).setTranslation(0,-.2,0),floor);
+ const lakeGeometry=new THREE.PlaneGeometry(150,100);const lake=new Reflector(lakeGeometry,{clipBias:.003,textureWidth:mobileQuality?256:512,textureHeight:mobileQuality?256:512,color:0x668b9a});lake.rotation.x=-Math.PI/2;lake.position.set(445,.035,-420);scene.add(lake);
+ const caustics=new THREE.Mesh(new THREE.PlaneGeometry(150,100),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:{value:0}},vertexShader:`varying vec2 vUv;varying vec3 vWorld;void main(){vUv=uv;vec4 world=modelMatrix*vec4(position,1.0);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,fragmentShader:`uniform float time;varying vec2 vUv;varying vec3 vWorld;void main(){float a=sin((vUv.x*19.0+sin(vUv.y*13.0+time)*0.8)*6.0);float b=sin((vUv.y*21.0+sin(vUv.x*11.0-time*0.7)*0.8)*6.0);float pattern=smoothstep(0.72,0.98,a*b);vec3 viewDir=normalize(cameraPosition-vWorld);float fresnel=pow(1.0-abs(dot(viewDir,vec3(0.0,1.0,0.0))),3.0);gl_FragColor=vec4(vec3(0.48,0.78,0.76),pattern*0.12+fresnel*0.08);}`}));caustics.rotation.x=-Math.PI/2;caustics.position.set(445,.045,-420);scene.add(caustics);
  const roadMat=new THREE.MeshStandardMaterial({color:0x252c32,roughness:.92}); const lineMat=new THREE.MeshBasicMaterial({color:0xe5dfc4});
  function road(x:number,z:number,w:number,d:number){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.08,d),roadMat);m.position.set(x,.02,z);scene.add(m);const horizontal=w>d;const n=Math.floor((horizontal?w:d)/8);for(let i=-n/2;i<n/2;i++){const mark=new THREE.Mesh(new THREE.BoxGeometry(horizontal?3:.13,.025,horizontal?.13:3),lineMat);mark.position.set(x+(horizontal?i*8:0),.07,z+(horizontal?0:i*8));scene.add(mark);}}
  road(0,0,900,18);road(0,110,900,18);road(0,-110,900,18);road(0,0,18,900);road(110,0,18,900);road(-110,0,18,900);
  // Keep procedural props outside every road corridor, not just the central intersection.
  
- const mats=[0x65727d,0x89939a,0x3d5668,0x9b8d7b,0x4c5961].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.8}));
- for(let x=-390;x<=390;x+=42)for(let z=-390;z<=390;z+=42){if(Math.abs(x)<145&&Math.abs(z)<145||isRoadCorridor(x,z,18)||Math.random()<.17)continue;const h=12+Math.random()*55;const width=17+Math.random()*13;const depth=17+Math.random()*13;const b=new THREE.Mesh(new THREE.BoxGeometry(width,h,depth),mats[Math.floor(Math.random()*mats.length)]);b.position.set(x,h/2,z);b.castShadow=true;scene.add(b);const obstacle=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,h/2,z));world.createCollider(RAPIER.ColliderDesc.cuboid(width/2,h/2,depth/2).setFriction(.9),obstacle);}
- const treeMat=new THREE.MeshStandardMaterial({color:0x28543b}); const trunkMat=new THREE.MeshStandardMaterial({color:0x574333}); for(let i=0;i<300;i++){const x=(Math.random()-.5)*1100,z=(Math.random()-.5)*1100;if((Math.abs(x)<170&&Math.abs(z)<170)||isRoadCorridor(x,z,19))continue;const t=new THREE.Mesh(new THREE.CylinderGeometry(.3,.45,3,6),trunkMat);t.position.set(x,1.5,z);scene.add(t);const trunkBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,1.5,z));world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setFriction(.85),trunkBody);const c=new THREE.Mesh(new THREE.SphereGeometry(2.8,7,6),treeMat);c.position.set(x,4,z);scene.add(c);}
- const car=new THREE.Group();scene.add(car);const paint=new THREE.MeshStandardMaterial({color:0xb81724,metalness:.8,roughness:.25});const dark=new THREE.MeshStandardMaterial({color:0x101820,metalness:.3});const glass=new THREE.MeshPhysicalMaterial({color:0x162d3c,roughness:.1,transparent:true,opacity:.9});const body=new THREE.Mesh(new THREE.BoxGeometry(2.15,.62,4.35),paint);body.position.y=.82;body.castShadow=true;car.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.72,2.05),glass);cabin.position.set(0,1.43,-.25);car.add(cabin);const wheelGeo=new THREE.CylinderGeometry(.43,.43,.28,20);wheelGeo.rotateZ(Math.PI/2);const wheels:THREE.Mesh[]=[];const steeringPivots:THREE.Group[]=[];for(const x of [-1.12,1.12])for(const z of [-1.35,1.35]){const pivot=new THREE.Group();pivot.position.set(x,0,z);car.add(pivot);steeringPivots.push(pivot);const w=new THREE.Mesh(wheelGeo,dark);pivot.add(w);wheels.push(w);}
+ const random=createSeededRandom(20261227);
+ const mats=[0x65727d,0x89939a,0x3d5668,0x9b8d7b,0x4c5961].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.8}));const atlasData=createProceduralAtlas(128,4,20261227);const atlasPixels=new Uint8Array(atlasData.pixels.length);atlasPixels.set(atlasData.pixels);const atlasTexture=new THREE.DataTexture(atlasPixels,atlasData.size,atlasData.size,THREE.RGBAFormat);atlasTexture.colorSpace=THREE.SRGBColorSpace;atlasTexture.needsUpdate=true;mats.forEach((material,index)=>{const tile=atlasTexture.clone();tile.offset.set((index%atlasData.tiles)/atlasData.tiles,Math.floor(index/atlasData.tiles)/atlasData.tiles);tile.repeat.set(1/atlasData.tiles,1/atlasData.tiles);tile.needsUpdate=true;material.map=tile;material.needsUpdate=true;});
+ const buildingGroups=mats.map(()=>[] as Array<{x:number;z:number;h:number;w:number;d:number}>);
+ for(let x=-390;x<=390;x+=42)for(let z=-390;z<=390;z+=42){if(Math.abs(x)<145&&Math.abs(z)<145||isRoadCorridor(x,z,18)||random()<.17)continue;const h=12+random()*55;const width=17+random()*13;const depth=17+random()*13;const materialIndex=Math.floor(random()*mats.length);buildingGroups[materialIndex].push({x,z,h,w:width,d:depth});const obstacle=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,h/2,z));world.createCollider(RAPIER.ColliderDesc.cuboid(width/2,h/2,depth/2).setFriction(.9),obstacle);}
+ const quantizeGeometry=(geometry:THREE.BufferGeometry)=>{const position=geometry.getAttribute("position") as THREE.BufferAttribute;for(let i=0;i<position.count;i++)position.setXYZ(i,quantizeAttributeValue(position.getX(i)),quantizeAttributeValue(position.getY(i)),quantizeAttributeValue(position.getZ(i)));position.needsUpdate=true;geometry.computeVertexNormals();};
+ const unitBuilding=new THREE.BoxGeometry(1,1,1);quantizeGeometry(unitBuilding);const buildingDummy=new THREE.Object3D();
+ buildingGroups.forEach((items,index)=>{if(!items.length)return;const batch=new THREE.InstancedMesh(unitBuilding,mats[index],items.length);items.forEach((item,i)=>{buildingDummy.position.set(item.x,item.h/2,item.z);buildingDummy.scale.set(item.w,item.h,item.d);buildingDummy.updateMatrix();batch.setMatrixAt(i,buildingDummy.matrix);});batch.instanceMatrix.needsUpdate=true;batch.castShadow=true;batch.receiveShadow=true;scene.add(batch);});
+ const treeMat=new THREE.MeshPhysicalMaterial({color:0x28543b,roughness:.82,thickness:.35,attenuationColor:new THREE.Color(0x477b3d),attenuationDistance:5});const trunkMat=new THREE.MeshStandardMaterial({color:0x574333});
+ const trunkGeometry=new THREE.CylinderGeometry(.3,.45,3,6);const canopyGeometry=new THREE.SphereGeometry(2.8,7,6);quantizeGeometry(trunkGeometry);quantizeGeometry(canopyGeometry);const trunkBatch=new THREE.InstancedMesh(trunkGeometry,trunkMat,300);const canopyBatch=new THREE.InstancedMesh(canopyGeometry,treeMat,300);const treeDummy=new THREE.Object3D();const treePositions:Array<{x:number;z:number}>=[];let treeCount=0;
+ for(let i=0;i<300;i++){const x=(random()-.5)*1100,z=(random()-.5)*1100;if((Math.abs(x)<170&&Math.abs(z)<170)||isRoadCorridor(x,z,19))continue;treeDummy.position.set(x,1.5,z);treeDummy.scale.set(1,1,1);treeDummy.updateMatrix();trunkBatch.setMatrixAt(treeCount,treeDummy.matrix);treeDummy.position.set(x,4,z);treeDummy.scale.set(1,1,1);treeDummy.updateMatrix();canopyBatch.setMatrixAt(treeCount,treeDummy.matrix);treePositions.push({x,z});treeCount++;const trunkBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,1.5,z));world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setFriction(.85),trunkBody);}
+ trunkBatch.count=treeCount;canopyBatch.count=treeCount;trunkBatch.instanceMatrix.needsUpdate=true;canopyBatch.instanceMatrix.needsUpdate=true;trunkBatch.castShadow=true;canopyBatch.castShadow=true;scene.add(trunkBatch,canopyBatch);
+ const treeShape=new THREE.Shape();treeShape.moveTo(0,1);treeShape.lineTo(-.58,.48);treeShape.lineTo(-.25,.48);treeShape.lineTo(-.82,.12);treeShape.lineTo(-.32,.12);treeShape.lineTo(-.95,-.2);treeShape.lineTo(.95,-.2);treeShape.lineTo(.32,.12);treeShape.lineTo(.82,.12);treeShape.lineTo(.25,.48);treeShape.lineTo(.58,.48);treeShape.closePath();
+ const impostorBatch=new THREE.InstancedMesh(new THREE.ShapeGeometry(treeShape),new THREE.MeshBasicMaterial({color:0x28543b,side:THREE.DoubleSide}),300);impostorBatch.count=treeCount;scene.add(impostorBatch);
+ const lodDummy=new THREE.Object3D();const hiddenScale=new THREE.Vector3(0,0,0);let lastLodUpdate=0;
+ function updateTreeLod(now:number){if(now-lastLodUpdate<350)return;lastLodUpdate=now;for(let i=0;i<treeCount;i++){const p=treePositions[i];const dx=camera.position.x-p.x,dz=camera.position.z-p.z;const distance=Math.hypot(dx,dz);const far=getLodTier(distance,"medium")===2;lodDummy.rotation.set(0,0,0);lodDummy.position.set(p.x,1.5,p.z);lodDummy.scale.copy(far?hiddenScale:new THREE.Vector3(1,1,1));lodDummy.updateMatrix();trunkBatch.setMatrixAt(i,lodDummy.matrix);lodDummy.position.set(p.x,4,p.z);lodDummy.updateMatrix();canopyBatch.setMatrixAt(i,lodDummy.matrix);const showBillboard=far&&distance<650;lodDummy.position.set(p.x,3.5,p.z);lodDummy.rotation.set(0,Math.atan2(camera.position.x-p.x,camera.position.z-p.z),0);lodDummy.scale.set(showBillboard?8:0,showBillboard?9:0,1);lodDummy.updateMatrix();impostorBatch.setMatrixAt(i,lodDummy.matrix);}trunkBatch.instanceMatrix.needsUpdate=true;canopyBatch.instanceMatrix.needsUpdate=true;impostorBatch.instanceMatrix.needsUpdate=true;}
+ const car=new THREE.Group();scene.add(car);
+ const smokeMaterial=new THREE.MeshBasicMaterial({color:0x858b90,transparent:true,opacity:.24,depthWrite:false});const smokeBatch=new THREE.InstancedMesh(new THREE.SphereGeometry(.28,6,5),smokeMaterial,32);smokeBatch.frustumCulled=false;scene.add(smokeBatch);const smokePool=Array.from({length:32},()=>({position:new THREE.Vector3(),life:0}));const smokeDummy=new THREE.Object3D();const smokeLocal=new THREE.Vector3();let smokeCursor=0,smokeTimer=0;
+ function updateSmoke(dt:number,drifting:boolean){smokeTimer+=dt;if(drifting&&smokeTimer>.085){smokeTimer=0;for(const side of [-.82,.82]){const particle=smokePool[smokeCursor];smokeCursor=(smokeCursor+1)%smokePool.length;smokeLocal.set(side,.35,-1.72).applyQuaternion(car.quaternion);particle.position.copy(car.position).add(smokeLocal);particle.life=1;}}for(let i=0;i<smokePool.length;i++){const particle=smokePool[i];particle.life=Math.max(0,particle.life-dt*.72);smokeDummy.position.copy(particle.position);const scale=particle.life*1.8;smokeDummy.scale.setScalar(scale);smokeDummy.updateMatrix();smokeBatch.setMatrixAt(i,smokeDummy.matrix);}smokeBatch.instanceMatrix.needsUpdate=true;}
+ const paint=new THREE.MeshStandardMaterial({color:0xb81724,metalness:.8,roughness:.25});const dark=new THREE.MeshStandardMaterial({color:0x101820,metalness:.3});const glass=new THREE.MeshPhysicalMaterial({color:0x162d3c,roughness:.1,transparent:true,opacity:.9});const body=new THREE.Mesh(new THREE.BoxGeometry(2.15,.62,4.35),paint);body.position.y=.82;body.castShadow=true;car.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.72,2.05),glass);cabin.position.set(0,1.43,-.25);car.add(cabin);const wheelGeo=new THREE.CylinderGeometry(.43,.43,.28,20);wheelGeo.rotateZ(Math.PI/2);const wheels:THREE.Mesh[]=[];const steeringPivots:THREE.Group[]=[];for(const x of [-1.12,1.12])for(const z of [-1.35,1.35]){const pivot=new THREE.Group();pivot.position.set(x,0,z);car.add(pivot);steeringPivots.push(pivot);const w=new THREE.Mesh(wheelGeo,dark);pivot.add(w);wheels.push(w);}
  const rimMat=new THREE.MeshStandardMaterial({color:0xb8c2ca,metalness:.85,roughness:.25});
  for(const w of wheels){const rim=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.295,16),rimMat);rim.rotation.z=Math.PI/2;w.add(rim);}
  const trimMat=new THREE.MeshStandardMaterial({color:0x171b20,metalness:.45,roughness:.35});
@@ -42,7 +67,7 @@ async function boot(){
  for(const x of [-.72,.72]){const mirror=new THREE.Mesh(new THREE.BoxGeometry(.22,.13,.3),paint);mirror.position.set(x*1.42,1.28,.72);car.add(mirror);}
  const exhaustMat=new THREE.MeshStandardMaterial({color:0x9ba4aa,metalness:.9,roughness:.2});
  for(const x of [-.62,.62]){const ex=new THREE.Mesh(new THREE.CylinderGeometry(.075,.09,.22,10),exhaustMat);ex.rotation.x=Math.PI/2;ex.position.set(x,.48,-2.2);car.add(ex);}
- const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,.45,12).setLinearDamping(.08).setAngularDamping(4).setCcdEnabled(true));rb.setAdditionalMass(1150,true);world.createCollider(RAPIER.ColliderDesc.cuboid(1.05,.9,2.12).setTranslation(0,.45,0).setFriction(1.15).setRestitution(.02),rb);
+ const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,.45,12).setLinearDamping(.08).setAngularDamping(1.15).setCcdEnabled(true));rb.setAdditionalMass(1150,true);world.createCollider(RAPIER.ColliderDesc.cuboid(1.05,.9,2.12).setTranslation(0,.45,0).setFriction(1.15).setRestitution(.02),rb);
  const keys=new Set<string>();
  const preventCodes=new Set(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","ShiftLeft","ShiftRight"]);
  function resetCar(){rb.setTranslation({x:0,y:.45,z:12},true);rb.setRotation({x:0,y:0,z:0,w:1},true);rb.setLinvel({x:0,y:0,z:0},true);rb.setAngvel({x:0,y:0,z:0},true);vehicle.reset();driveSpeed=0;steeringAngle=0;visualPitch=0;visualRoll=0;keys.clear();}
@@ -64,6 +89,7 @@ async function boot(){
  function toggleCamera(){mode=(mode+1)%2;cameraButton.textContent=mode?"CAMERA: HOOD":"CAMERA: CHASE";}
  cameraButton.addEventListener("click",toggleCamera);
  const forward=new THREE.Vector3(),velocity=new THREE.Vector3(),target=new THREE.Vector3(),look=new THREE.Vector3();
+ const audio=new EngineAudio();addEventListener("pointerdown",()=>void audio.unlock(),{once:true});addEventListener("keydown",()=>void audio.unlock(),{once:true});addEventListener("pagehide",()=>audio.dispose(),{once:true});
  const clock=new THREE.Clock();
  let physicsAccumulator=0;
  const physicsStep=1/240;
@@ -93,19 +119,24 @@ async function boot(){
    if(p.y< -5)resetCar();
    car.position.set(p.x,p.y,p.z);
    car.quaternion.set(r.x,r.y,r.z,r.w);
+   updateSmoke(dt,handbrake&&Math.abs(steer)>0);
    steeringAngle=(vehicle.wheels[0].steering+vehicle.wheels[1].steering)*.5;
    wheels.forEach((w,i)=>{w.rotation.x=vehicle.wheels[[2,0,3,1][i]].spin;});
    steeringPivots.forEach((pivot,i)=>{const wheel=vehicle.wheels[[2,0,3,1][i]];pivot.position.y=-wheel.compression;pivot.rotation.y=wheel.steering;});
    tailLamps.forEach(l=>{(l.material as THREE.MeshStandardMaterial).emissiveIntensity=(braking||handbrake)?3:0.45;});
-   speedEl.textContent=String(Math.round(Math.abs(driveSpeed)*3.6)).padStart(3,"0");
+   const speedKmh=Math.abs(driveSpeed)*3.6;speedEl.textContent=String(Math.round(speedKmh)).padStart(3,"0");
+   audio.update(speedKmh,Math.max(0,throttle),handbrake&&Math.abs(steer)>0);
    target.set(0,mode?2.15:5.3,mode?1:-10.5).applyQuaternion(car.quaternion).add(car.position);
    camera.position.lerp(target,mode?.35:1-Math.pow(.001,dt));
+   const shake=getCameraShake(speedKmh,handbrake&&Math.abs(steer)>0,clock.elapsedTime);camera.position.x+=shake.x;camera.position.y+=shake.y;camera.position.z+=shake.z;
    look.copy(car.position).add(mode?forward.clone().multiplyScalar(18):new THREE.Vector3(0,1.1,0));
    camera.lookAt(look);
-   renderer.render(scene,camera);
+   updateTreeLod(performance.now());
+   (caustics.material as THREE.ShaderMaterial).uniforms.time.value=clock.elapsedTime;
+   composer.render();
  }
  animate();
  loading.remove();
- addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+ addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);});
 }
 boot().catch(e=>{console.error(e);loading.textContent="GAME FAILED TO START";});
