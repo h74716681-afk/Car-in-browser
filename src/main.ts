@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
@@ -25,6 +26,8 @@ async function boot(){
  const world=new RAPIER.World({x:0,y:-9.81,z:0}); world.timestep=1/240;
  const surfaceData=createProceduralSurfaceMaps(64,2026);const normalPixels=new Uint8Array(surfaceData.normal.length);normalPixels.set(surfaceData.normal);const roughnessPixels=new Uint8Array(surfaceData.roughness.length);roughnessPixels.set(surfaceData.roughness);const normalTexture=new THREE.DataTexture(normalPixels,surfaceData.size,surfaceData.size,THREE.RGBAFormat);normalTexture.wrapS=normalTexture.wrapT=THREE.RepeatWrapping;normalTexture.repeat.set(48,48);normalTexture.needsUpdate=true;const roughnessTexture=new THREE.DataTexture(roughnessPixels,surfaceData.size,surfaceData.size,THREE.RGBAFormat);roughnessTexture.wrapS=roughnessTexture.wrapT=THREE.RepeatWrapping;roughnessTexture.repeat.set(48,48);roughnessTexture.needsUpdate=true;const groundMaterial=new THREE.MeshStandardMaterial({color:0x536451,roughness:.95,normalMap:normalTexture,roughnessMap:roughnessTexture});groundMaterial.normalScale.set(.22,.22);const ground=new THREE.Mesh(new THREE.PlaneGeometry(1200,1200),groundMaterial); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
  const floor=world.createRigidBody(RAPIER.RigidBodyDesc.fixed()); world.createCollider(RAPIER.ColliderDesc.cuboid(600,.2,600).setTranslation(0,-.2,0),floor);
+ const lakeGeometry=new THREE.PlaneGeometry(150,100);const lake=new Reflector(lakeGeometry,{clipBias:.003,textureWidth:mobileQuality?256:512,textureHeight:mobileQuality?256:512,color:0x668b9a});lake.rotation.x=-Math.PI/2;lake.position.set(445,.035,-420);scene.add(lake);
+ const caustics=new THREE.Mesh(new THREE.PlaneGeometry(150,100),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:{value:0}},vertexShader:`varying vec2 vUv;varying vec3 vWorld;void main(){vUv=uv;vec4 world=modelMatrix*vec4(position,1.0);vWorld=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,fragmentShader:`uniform float time;varying vec2 vUv;varying vec3 vWorld;void main(){float a=sin((vUv.x*19.0+sin(vUv.y*13.0+time)*0.8)*6.0);float b=sin((vUv.y*21.0+sin(vUv.x*11.0-time*0.7)*0.8)*6.0);float pattern=smoothstep(0.72,0.98,a*b);vec3 viewDir=normalize(cameraPosition-vWorld);float fresnel=pow(1.0-abs(dot(viewDir,vec3(0.0,1.0,0.0))),3.0);gl_FragColor=vec4(vec3(0.48,0.78,0.76),pattern*0.12+fresnel*0.08);}`}));caustics.rotation.x=-Math.PI/2;caustics.position.set(445,.045,-420);scene.add(caustics);
  const roadMat=new THREE.MeshStandardMaterial({color:0x252c32,roughness:.92}); const lineMat=new THREE.MeshBasicMaterial({color:0xe5dfc4});
  function road(x:number,z:number,w:number,d:number){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.08,d),roadMat);m.position.set(x,.02,z);scene.add(m);const horizontal=w>d;const n=Math.floor((horizontal?w:d)/8);for(let i=-n/2;i<n/2;i++){const mark=new THREE.Mesh(new THREE.BoxGeometry(horizontal?3:.13,.025,horizontal?.13:3),lineMat);mark.position.set(x+(horizontal?i*8:0),.07,z+(horizontal?0:i*8));scene.add(mark);}}
  road(0,0,900,18);road(0,110,900,18);road(0,-110,900,18);road(0,0,18,900);road(110,0,18,900);road(-110,0,18,900);
@@ -125,6 +128,7 @@ async function boot(){
    look.copy(car.position).add(mode?forward.clone().multiplyScalar(18):new THREE.Vector3(0,1.1,0));
    camera.lookAt(look);
    updateTreeLod(performance.now());
+   (caustics.material as THREE.ShaderMaterial).uniforms.time.value=clock.elapsedTime;
    composer.render();
  }
  animate();
