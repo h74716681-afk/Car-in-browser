@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getGraphicsPreset, GRAPHICS_PRESETS } from "../src/graphicsSettings.js";
 
-test("graphics presets range from battery-friendly low to maximum extreme", () => {
+test("graphics presets range from battery-friendly low to high-detail extreme with a device-safe render scale", () => {
   assert.deepEqual(GRAPHICS_PRESETS, ["low", "medium", "high", "ultra", "extreme"]);
   const presets = GRAPHICS_PRESETS.map(getGraphicsPreset);
   assert.ok(presets.every(p => p.pixelRatio > 0 && p.shadowMapSize >= 256));
@@ -12,6 +12,6 @@ test("graphics presets range from battery-friendly low to maximum extreme", () =
     assert.ok(presets[i].bloom >= presets[i - 1].bloom);
     assert.ok(presets[i].volumetricFog >= presets[i - 1].volumetricFog);
   }
-  assert.equal(getGraphicsPreset("extreme").pixelRatio, 2.5);
+  assert.equal(getGraphicsPreset("extreme").pixelRatio, 1.6);
   assert.equal(getGraphicsPreset("low").ambientOcclusion, false);
 });
