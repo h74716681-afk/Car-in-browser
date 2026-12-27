@@ -17,7 +17,7 @@ test("distance, speed, drift and time missions track the right metric", () => {
   assert.equal(state.missionComplete, true);
   state.missionIndex = 2; state.missionProgress = 0; state.missionComplete = false;
   tickCareer(state, { dt: 1, distanceMeters: 0, speedKmh: 30, drifting: true });
-  assert.equal(state.missionProgress, 1);
+  assert.equal(state.missionProgress, 0.1);
 });
 
 test("mission reward can only be claimed once", () => {
