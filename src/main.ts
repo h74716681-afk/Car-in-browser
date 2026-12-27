@@ -6,6 +6,7 @@ const mount=document.querySelector<HTMLDivElement>("#game")!;
 const speedEl=document.querySelector<HTMLElement>("#speed")!;
 const loading=document.querySelector<HTMLElement>("#loading")!;
 const cameraButton=document.querySelector<HTMLButtonElement>("#camera")!;
+const resetButton=document.querySelector<HTMLButtonElement>("#reset")!;
 async function boot(){
  await RAPIER.init();
  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bbbd0); scene.fog=new THREE.Fog(0x9bbbd0,100,520);
@@ -41,6 +42,7 @@ async function boot(){
  const keys=new Set<string>();
  const preventCodes=new Set(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"]);
  function resetCar(){rb.setTranslation({x:0,y:1.2,z:12},true);rb.setRotation({x:0,y:0,z:0,w:1},true);rb.setLinvel({x:0,y:0,z:0},true);rb.setAngvel({x:0,y:0,z:0},true);driveSpeed=0;velocity.set(0,0,0);yaw=0;keys.clear();}
+ resetButton.addEventListener("click",resetCar);
  addEventListener("keydown",e=>{keys.add(e.code);if(e.code==="KeyC")toggleCamera();if(e.code==="KeyR")resetCar();if(preventCodes.has(e.code))e.preventDefault();},{passive:false});
  addEventListener("keyup",e=>keys.delete(e.code));
  addEventListener("blur",()=>keys.clear());
