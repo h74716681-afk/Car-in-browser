@@ -96,7 +96,7 @@ export class ArcadeVehicleController {
       const spring=2800+calculateSuspensionForce(hit.compression,compressionVelocity,SPRING_RATE,DAMPER_RATE,28000);
       const normalForce=Math.max(0,spring+anti[i]);
       if(normalForce>0)this.body.addForceAtPoint(scale(up,normalForce),hit.point,true);
-      const isInner=input.steering>=0?a.left:!a.left;
+      const isInner=input.steering>=0?!a.left:a.left;
       const steering=a.front?(isInner?ack.inner:ack.outer):0;
       this.wheels[i].steering=steering;
       const wheelForward=rotate({x:Math.sin(steering),y:0,z:Math.cos(steering)},q);

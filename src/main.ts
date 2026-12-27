@@ -19,7 +19,7 @@ import { createProceduralSurfaceMaps, createProceduralAtlas } from "./procedural
 import { getCameraShake } from "./cameraEffects.js";
 import { EngineAudio } from "./audioEngine.js";
 import { getGraphicsPreset } from "./graphicsSettings.js";
-import { CAR_CATALOG, MISSIONS, createCareerState, getCurrentMission, tickCareer, claimMission, buyCar, sellCar, selectCar } from "./career.js";
+import { CAR_CATALOG, MISSIONS, createCareerState, getCurrentMission, tickCareer, acceptMission, claimMission, buyCar, sellCar, selectCar } from "./career.js";
 import "./style.css";
 
 const mount=document.querySelector<HTMLDivElement>("#game")!;
@@ -36,6 +36,23 @@ const shadowsToggle=document.querySelector<HTMLInputElement>("#shadows-toggle")!
 const fpsCounter=document.querySelector<HTMLElement>("#fps-counter")!;
 const minimap=document.querySelector<HTMLCanvasElement>("#minimap")!;
 const mapContext=minimap.getContext("2d")!;
+const mapButton=document.querySelector<HTMLButtonElement>("#map-button")!;
+const mapPanel=document.querySelector<HTMLElement>("#world-map-panel")!;
+const worldMap=document.querySelector<HTMLCanvasElement>("#world-map")!;
+const worldMapContext=worldMap.getContext("2d")!;
+const mapClose=document.querySelector<HTMLButtonElement>("#map-close")!;
+const interactionButton=document.querySelector<HTMLButtonElement>("#world-interaction")!;
+const dealershipPanel=document.querySelector<HTMLElement>("#dealership-panel")!;
+const dealershipClose=document.querySelector<HTMLButtonElement>("#dealership-close")!;
+const dealershipCars=document.querySelector<HTMLElement>("#dealership-cars")!;
+const dealerMoney=document.querySelector<HTMLElement>("#dealer-money")!;
+const missionPanel=document.querySelector<HTMLElement>("#mission-panel")!;
+const missionClose=document.querySelector<HTMLButtonElement>("#mission-close")!;
+const missionContactName=document.querySelector<HTMLElement>("#mission-contact-name")!;
+const missionContactRole=document.querySelector<HTMLElement>("#mission-contact-role")!;
+const missionContactIntro=document.querySelector<HTMLElement>("#mission-contact-intro")!;
+const missionContactStatus=document.querySelector<HTMLElement>("#mission-contact-status")!;
+const contactReward=document.querySelector<HTMLElement>("#contact-reward")!;
 const renderDistanceInput=document.querySelector<HTMLInputElement>("#render-distance")!;
 const renderDistanceValue=document.querySelector<HTMLOutputElement>("#render-distance-value")!;
 const careerButton=document.querySelector<HTMLButtonElement>("#career-button")!;
@@ -57,6 +74,11 @@ const garageCarInfo=document.querySelector<HTMLElement>("#garage-car-info")!;
 const careerCompleted=document.querySelector<HTMLElement>("#career-completed")!;
 const careerDistance=document.querySelector<HTMLElement>("#career-distance")!;
 const careerBestSpeed=document.querySelector<HTMLElement>("#career-best-speed")!;
+const careerMissionStatus=document.querySelector<HTMLElement>("#career-mission-status")!;
+const missionGivers=[{name:"MAYA",role:"DRIFT SPECIALIST",x:-280,z:140,description:"Maya runs the west-side drift crew. Bring clean slides and controlled speed."},{name:"REX",role:"STREET RACE ORGANISER",x:320,z:140,description:"Rex knows every fast road in the city. His jobs test speed and control."},{name:"ISHA",role:"DELIVERY CONTRACTOR",x:-280,z:-140,description:"Isha pays for long-distance driving and reliable deliveries."},{name:"KABIR",role:"TIME-TRIAL COACH",x:320,z:-140,description:"Kabir trains drivers to keep moving and hit every target."},{name:"ZOYA",role:"ELITE MOTOR CLUB",x:580,z:140,description:"Zoya handles the advanced jobs. Earn your way into the elite crew."}];
+let activeMissionGiverIndex=-1;
+let nearbyInteraction:{type:"dealership"}|{type:"mission";index:number}|null=null;
+let mapOpen=false;
 
 async function boot(){
  let savedCareer=null;try{savedCareer=JSON.parse(localStorage.getItem("motorverse-career")||"null");}catch{savedCareer=null;}
@@ -66,6 +88,7 @@ async function boot(){
  const persistCareer=()=>localStorage.setItem("motorverse-career",JSON.stringify(career));
  function updateCareerUI(){
    careerMoney.textContent="₹"+career.money.toLocaleString("en-IN");
+   dealerMoney.textContent=careerMoney.textContent;
    const mission=MISSIONS[career.missionIndex];
    if(mission){
      missionCount.textContent=String(mission.id).padStart(2,"0")+" / 100";
@@ -76,27 +99,35 @@ async function boot(){
      missionProgress.textContent=progress.toFixed(mission.type==="distance"||mission.type==="speed"?0:1)+" / "+mission.target+" "+unit;
      missionProgressBar.style.width=(Math.min(1,progress/mission.target)*100)+"%";
      missionReward.textContent="REWARD ₹"+mission.reward.toLocaleString("en-IN");
-     missionClaimButton.disabled=!career.missionComplete;
-     missionClaimButton.textContent=career.missionComplete?"CLAIM ₹"+mission.reward.toLocaleString("en-IN"):"MISSION IN PROGRESS";
+     contactReward.textContent="₹"+mission.reward.toLocaleString("en-IN");
+     careerMissionStatus.textContent=career.missionAccepted?"Mission active: "+mission.title+(career.missionComplete?" · Return to your contact to claim.":" · Progress "+Math.round(progress)+"/"+mission.target):"Visit "+missionGivers[Math.min(4,Math.floor(career.missionIndex/20))].name+" to accept your next mission.";
    }else{
-     missionCount.textContent="100 / 100";missionTitle.textContent="CAREER COMPLETE";missionDescription.textContent="You cleared every current mission. Keep driving and building your garage.";missionProgress.textContent="100 missions cleared";missionProgressBar.style.width="100%";missionReward.textContent="ALL REWARDS CLAIMED";missionClaimButton.disabled=true;missionClaimButton.textContent="CAREER COMPLETE";
+     missionCount.textContent="100 / 100";missionTitle.textContent="CAREER COMPLETE";missionDescription.textContent="You cleared every current mission.";missionProgress.textContent="100 missions cleared";missionProgressBar.style.width="100%";missionReward.textContent="ALL REWARDS CLAIMED";contactReward.textContent="COMPLETE";careerMissionStatus.textContent="All 100 missions completed.";
    }
    const owned=new Set(career.ownedCars);
    garageSelect.innerHTML=CAR_CATALOG.map(car=>'<option value="'+car.id+'">'+car.name+' · '+(owned.has(car.id)?"OWNED":"₹"+car.price.toLocaleString("en-IN"))+'</option>').join("");
    garageSelect.value=selectedGarageCarId;
    const selected=CAR_CATALOG.find(car=>car.id===selectedGarageCarId)||CAR_CATALOG[0];
    const isOwned=owned.has(selected.id);
-   garageCarInfo.textContent=selected.className+" · POWER "+Math.round(selected.power*100)+" · GRIP "+Math.round(selected.grip*100)+" · HANDLING "+Math.round(selected.handling*100);
+   garageCarInfo.textContent=selected.name+" · "+selected.className+"\nPRICE ₹"+selected.price.toLocaleString("en-IN")+" · "+(isOwned?"OWNED":"NOT OWNED")+"\nPOWER "+Math.round(selected.power*100)+"/150 · GRIP "+Math.round(selected.grip*100)+"/140 · HANDLING "+Math.round(selected.handling*100)+"/135";
    carBuyButton.textContent=isOwned?(career.selectedCarId===selected.id?"CURRENT CAR":"SELECT CAR"):"BUY ₹"+selected.price.toLocaleString("en-IN");
    carBuyButton.disabled=!isOwned&&career.money<selected.price;
    carSellButton.disabled=!isOwned||selected.id===CAR_CATALOG[0].id;
    careerCompleted.textContent=career.completedMissions.length+" / 100";
    careerDistance.textContent=(career.totalDistance/1000).toFixed(1)+" km";
    careerBestSpeed.textContent=Math.round(career.bestSpeed)+" km/h";
+   dealershipCars.innerHTML=CAR_CATALOG.map(car=>{const own=owned.has(car.id);return '<button type="button" class="dealer-car-card '+(car.id===selectedGarageCarId?"selected":"")+'" data-car-id="'+car.id+'" style="--paint:'+car.paintColor+'"><div class="dealer-car-swatch"></div><small>'+car.className+'</small><strong>'+car.name+'</strong><div class="dealer-price">'+(car.price===0?"FREE":"₹"+car.price.toLocaleString("en-IN"))+'</div><div class="dealer-stats">POWER '+Math.round(car.power*100)+' · GRIP '+Math.round(car.grip*100)+'<br>HANDLING '+Math.round(car.handling*100)+'</div><div class="dealer-owned">'+(own?(career.selectedCarId===car.id?"CURRENTLY DRIVING":"OWNED"):"LOCKED · BUY TO OWN")+'</div></button>';}).join("");
  }
- careerButton.addEventListener("click",()=>{careerPanel.hidden=!careerPanel.hidden;settingsPanel.hidden=true;});
+ careerButton.addEventListener("click",()=>{careerPanel.hidden=!careerPanel.hidden;settingsPanel.hidden=true;dealershipPanel.hidden=true;missionPanel.hidden=true;mapPanel.hidden=true;});
  careerClose.addEventListener("click",()=>{careerPanel.hidden=true;});
- missionClaimButton.addEventListener("click",()=>{if(claimMission(career)){persistCareer();updateCareerUI();garageStatus.textContent="Mission reward added to your wallet."; }});
+ dealershipClose.addEventListener("click",()=>{dealershipPanel.hidden=true;});
+ missionClose.addEventListener("click",()=>{missionPanel.hidden=true;});
+ mapButton.addEventListener("click",()=>{mapOpen=true;mapPanel.hidden=false;careerPanel.hidden=true;settingsPanel.hidden=true;dealershipPanel.hidden=true;missionPanel.hidden=true;});
+ mapClose.addEventListener("click",()=>{mapOpen=false;mapPanel.hidden=true;});
+ minimap.addEventListener("click",()=>{mapOpen=true;mapPanel.hidden=false;});
+ interactionButton.addEventListener("click",()=>interactNearby());
+ missionClaimButton.addEventListener("click",()=>{if(activeMissionGiverIndex<0)return;if(career.missionComplete&&career.missionAccepted){if(claimMission(career)){persistCareer();missionContactStatus.textContent="Reward collected. Find your next contact on the map.";}}else if(!career.missionAccepted){if(acceptMission(career,activeMissionGiverIndex)){persistCareer();missionContactStatus.textContent="Job accepted. Complete the target, then return here for payment.";}else missionContactStatus.textContent="This contact has no new job for you yet. Find the highlighted contact.";}updateCareerUI();openMissionGiver(activeMissionGiverIndex);});
+ dealershipCars.addEventListener("click",event=>{const target=event.target as HTMLElement;const card=target.closest<HTMLElement>("[data-car-id]");if(!card)return;selectedGarageCarId=card.dataset.carId||career.selectedCarId;updateCareerUI();});
  garageSelect.addEventListener("change",()=>{selectedGarageCarId=garageSelect.value;updateCareerUI();});
  carBuyButton.addEventListener("click",()=>{const selected=CAR_CATALOG.find(car=>car.id===selectedGarageCarId);if(!selected)return;if(career.ownedCars.includes(selected.id)){if(selectCar(career,selected.id)){persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent=selected.name+" selected.";}}else if(buyCar(career,selected.id)){persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent=selected.name+" purchased. Enjoy your new ride."; }else garageStatus.textContent="Not enough cash for this car.";updateCareerUI();});
  carSellButton.addEventListener("click",()=>{const sold=sellCar(career,selectedGarageCarId);if(sold>0){const selected=CAR_CATALOG.find(car=>car.id===career.selectedCarId)||CAR_CATALOG[0];persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent="Car sold for ₹"+sold.toLocaleString("en-IN")+". ";selectedGarageCarId=career.selectedCarId;}else garageStatus.textContent="This car cannot be sold.";updateCareerUI();});
@@ -145,7 +176,21 @@ async function boot(){
  // Continuous arterial grid covers almost the entire 3 km world, not just the old 1.9 km centre.
  for(const lane of roadLanes){road(0,lane,2700,lane===0?24:22);road(lane,0,lane===0?24:22,2700);}
  // Smaller inner-city connectors join the central blocks without leaving disconnected road stubs.
+ 
  road(0,110,1500,18);road(0,-110,1500,18);road(110,0,18,1500);road(-110,0,18,1500);
+ road(165,137,18,54); // Dealership access lane from the central avenue.
+ // Chrome Motors showroom, forecourt and eight visible display cars.
+ const dealershipGroup=new THREE.Group();dealershipGroup.position.set(165,0,190);
+ const showroomBase=new THREE.Mesh(new THREE.BoxGeometry(38,.7,30),new THREE.MeshStandardMaterial({color:0x252f38,metalness:.45,roughness:.42}));showroomBase.position.y=.35;showroomBase.receiveShadow=true;dealershipGroup.add(showroomBase);
+ const showroomBody=new THREE.Mesh(new RoundedBoxGeometry(34,11,26,5,.7),new THREE.MeshPhysicalMaterial({color:0x273e4d,metalness:.38,roughness:.32,clearcoat:.65,clearcoatRoughness:.2,transparent:true,opacity:.24,depthWrite:false}));showroomBody.position.y=6.1;showroomBody.castShadow=true;showroomBody.receiveShadow=true;dealershipGroup.add(showroomBody);
+ const showroomGlass=new THREE.Mesh(new THREE.BoxGeometry(34.2,5.2,.22),new THREE.MeshPhysicalMaterial({color:0x72b6ce,metalness:.35,roughness:.12,transparent:true,opacity:.62,clearcoat:1}));showroomGlass.position.set(0,5.1,13.12);dealershipGroup.add(showroomGlass);
+ const showroomRoof=new THREE.Mesh(new THREE.BoxGeometry(37,.8,29),new THREE.MeshStandardMaterial({color:0x101820,metalness:.6,roughness:.3}));showroomRoof.position.y=11.6;showroomRoof.castShadow=true;dealershipGroup.add(showroomRoof);
+ const signCanvas=document.createElement("canvas");signCanvas.width=512;signCanvas.height=128;const signCtx=signCanvas.getContext("2d")!;signCtx.fillStyle="#09151f";signCtx.fillRect(0,0,512,128);signCtx.fillStyle="#8fd8ff";signCtx.font="900 52px system-ui";signCtx.textAlign="center";signCtx.fillText("CHROME MOTORS",256,82);const signTexture=new THREE.CanvasTexture(signCanvas);const sign=new THREE.Mesh(new THREE.PlaneGeometry(22,5.5),new THREE.MeshBasicMaterial({map:signTexture,transparent:true}));sign.position.set(0,9.2,13.28);dealershipGroup.add(sign);
+ const displayBodyGeo=new RoundedBoxGeometry(4.2,.8,2.05,4,.12);const displayCabinGeo=new RoundedBoxGeometry(2.25,.8,1.55,4,.16);const displayWheelGeo=new THREE.CylinderGeometry(.42,.42,.28,20);displayWheelGeo.rotateZ(Math.PI/2);
+ CAR_CATALOG.forEach((carInfo,index)=>{const display=new THREE.Group();const body=new THREE.Mesh(displayBodyGeo,new THREE.MeshPhysicalMaterial({color:carInfo.paintColor,metalness:.58,roughness:.24,clearcoat:1,clearcoatRoughness:.12}));body.position.y=.85;display.add(body);const cabin=new THREE.Mesh(displayCabinGeo,new THREE.MeshPhysicalMaterial({color:0x172b38,metalness:.35,roughness:.14,clearcoat:1}));cabin.position.set(0,1.55,-.15);display.add(cabin);for(const x of [-1.45,1.45])for(const z of [-.68,.68]){const wheel=new THREE.Mesh(displayWheelGeo,new THREE.MeshStandardMaterial({color:0x101419,roughness:.9}));wheel.position.set(x,.48,z);display.add(wheel);}display.position.set(-12+(index%4)*8,0,-8+Math.floor(index/4)*9);display.scale.setScalar(.92);dealershipGroup.add(display);});
+ scene.add(dealershipGroup);world.createCollider(RAPIER.ColliderDesc.cuboid(17,5.5,13).setTranslation(165,6,190).setFriction(.8),worldGeometryBody);
+ const missionNpcMeshes:THREE.Group[]=[];missionGivers.forEach((giver,index)=>{const npc=new THREE.Group();npc.position.set(giver.x,0,giver.z);const shirtColors=[0x43a6b9,0xd35b45,0x9b76d8,0xd7a84a,0x6bb58a];const torso=new THREE.Mesh(new THREE.CylinderGeometry(.34,.43,1.12,10),new THREE.MeshStandardMaterial({color:shirtColors[index],roughness:.72}));torso.position.y=1.05;torso.castShadow=true;npc.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),new THREE.MeshStandardMaterial({color:0xc58f70,roughness:.82}));head.position.y=1.82;head.castShadow=true;npc.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.3,12,8,0,Math.PI*2,0,Math.PI*.52),new THREE.MeshStandardMaterial({color:index%2?0x25212a:0x191b22,roughness:.95}));hair.position.y=1.94;npc.add(hair);const legs=new THREE.Mesh(new THREE.BoxGeometry(.62,.68,.28),new THREE.MeshStandardMaterial({color:0x252e38,roughness:.9}));legs.position.y=.34;npc.add(legs);const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.055,8,32),new THREE.MeshBasicMaterial({color:0xffc66e}));ring.rotation.x=Math.PI/2;ring.position.y=.12;npc.add(ring);const markerCanvas=document.createElement("canvas");markerCanvas.width=256;markerCanvas.height=96;const markerCtx=markerCanvas.getContext("2d")!;markerCtx.fillStyle="#101a24dd";markerCtx.fillRect(0,0,256,96);markerCtx.strokeStyle="#ffca7a";markerCtx.lineWidth=5;markerCtx.strokeRect(3,3,250,90);markerCtx.fillStyle="#ffffff";markerCtx.font="900 34px system-ui";markerCtx.textAlign="center";markerCtx.fillText(giver.name,128,60);const marker=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(markerCanvas),transparent:true,depthTest:false}));marker.position.y=3.3;marker.scale.set(5.5,2.05,1);npc.add(marker);scene.add(npc);missionNpcMeshes.push(npc);});
+
  const edgeGeometry=new THREE.BoxGeometry(2700,.022,.18);
  const roadEdgeBatch=new THREE.InstancedMesh(edgeGeometry,yellowLineMat,roadEdges.length);
  const edgeDummy=new THREE.Object3D();
@@ -192,7 +237,7 @@ async function boot(){
  const buildingGroups=mats.map(()=>[] as Array<{x:number;z:number;h:number;w:number;d:number}>);
  const buildingOccluders:Array<{x:number;y:number;z:number;width:number;height:number;depth:number}>=[];
  for(let x=-1350;x<=1350;x+=72)for(let z=-1350;z<=1350;z+=72){
-   if(Math.abs(x)<145&&Math.abs(z)<145||isRoadCorridor(x,z,22)||random()<.22)continue;
+   if(Math.abs(x)<145&&Math.abs(z)<145||Math.hypot(x-165,z-190)<58||missionGivers.some(g=>Math.hypot(x-g.x,z-g.z)<24)||isRoadCorridor(x,z,22)||random()<.22)continue;
    const h=18+random()*92;const width=22+random()*22;const depth=22+random()*22;const materialIndex=Math.floor(random()*mats.length);
    buildingGroups[materialIndex].push({x,z,h,w:width,d:depth});
    buildingOccluders.push({x,y:0,z,width,height:h,depth});
@@ -314,7 +359,7 @@ async function boot(){
  const preventCodes=new Set(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","ShiftLeft","ShiftRight"]);
  function resetCar(){rb.setTranslation({x:0,y:.45,z:12},true);rb.setRotation({x:0,y:0,z:0,w:1},true);rb.setLinvel({x:0,y:0,z:0},true);rb.setAngvel({x:0,y:0,z:0},true);vehicle.reset();driveSpeed=0;steeringAngle=0;visualPitch=0;visualRoll=0;keys.clear();}
  resetButton.addEventListener("click",resetCar);
- addEventListener("keydown",e=>{keys.add(e.code);if(e.code==="KeyC")toggleCamera();if(e.code==="KeyR")resetCar();if(preventCodes.has(e.code))e.preventDefault();},{passive:false});
+ addEventListener("keydown",e=>{keys.add(e.code);if(e.code==="KeyC")toggleCamera();if(e.code==="KeyR")resetCar();if(e.code==="KeyE")interactNearby();if(preventCodes.has(e.code))e.preventDefault();},{passive:false});
  addEventListener("keyup",e=>keys.delete(e.code));
  addEventListener("blur",()=>keys.clear());
  document.querySelectorAll<HTMLButtonElement>("[data-key]").forEach(b=>{
@@ -372,7 +417,7 @@ async function boot(){
        cached={root:modelRoot,mixer};carModelCache.set(carId,cached);
      }
      if(activeCarModel&&activeCarModel.parent)activeCarModel.parent.remove(activeCarModel);
-     for(const child of car.children)if(child!==contactShadow)child.visible=false;
+     const proceduralWheels=new Set<THREE.Object3D>(steeringPivots);for(const child of car.children)if(child!==contactShadow&&!proceduralWheels.has(child))child.visible=false;
      activeCarModel=cached.root;activeModelMixer=cached.mixer;car.add(activeCarModel);
      const targetScale=activeCarModel.scale.clone();activeCarModel.scale.setScalar(.001);new Tween(activeCarModel.scale,tweenGroup).to({x:targetScale.x,y:targetScale.y,z:targetScale.z},420).easing(Easing.Back.Out).start();
      garageStatus.textContent=carInfo.name+" 3D model loaded.";
@@ -386,6 +431,22 @@ async function boot(){
  let visualPitch=0;
  let visualRoll=0;
  let previousCareerX=0,previousCareerZ=12;
+ function drawWorldMap(ctx:CanvasRenderingContext2D,size:number,playerX:number,playerZ:number){
+   const extent=1350,scale=size/(extent*2),toX=(x:number)=>(x+extent)*scale,toY=(z:number)=>(extent-z)*scale;
+   ctx.clearRect(0,0,size,size);ctx.fillStyle="#182b2b";ctx.fillRect(0,0,size,size);
+   ctx.fillStyle="#315244";ctx.fillRect(toX(-980),toY(850),270*scale,230*scale);ctx.fillRect(toX(720),toY(-470),320*scale,250*scale);
+   ctx.fillStyle="#375d72";ctx.beginPath();ctx.ellipse(toX(445),toY(-420),75*scale,50*scale,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#6d8e9a";ctx.lineWidth=Math.max(1,size*.002);ctx.stroke();
+   for(let x=-1260;x<1300;x+=72)for(let z=-1260;z<1300;z+=72){if(Math.abs(x)<145&&Math.abs(z)<145)continue;const nearRoad=[...roadLanes,-110,110].some(l=>Math.abs(x-l)<35||Math.abs(z-l)<35);if(nearRoad)continue;ctx.fillStyle=((Math.round(x/72)+Math.round(z/72))%2===0)?"#35444a":"#3c494d";ctx.fillRect(toX(x+7),toY(z+65),58*scale,58*scale);ctx.fillStyle="#46565a";ctx.fillRect(toX(x+15),toY(z+56),42*scale,42*scale);}
+   const lanes=[...roadLanes,-110,110];ctx.lineCap="round";for(const lane of lanes){const width=(lane===-110||lane===110?18:lane===0?24:22)*scale;ctx.strokeStyle="#7a8587";ctx.lineWidth=width+5*scale;ctx.beginPath();ctx.moveTo(toX(-1350),toY(lane));ctx.lineTo(toX(1350),toY(lane));ctx.stroke();ctx.beginPath();ctx.moveTo(toX(lane),toY(-1350));ctx.lineTo(toX(lane),toY(1350));ctx.stroke();ctx.strokeStyle="#252f38";ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(toX(-1350),toY(lane));ctx.lineTo(toX(1350),toY(lane));ctx.stroke();ctx.beginPath();ctx.moveTo(toX(lane),toY(-1350));ctx.lineTo(toX(lane),toY(1350));ctx.stroke();ctx.strokeStyle="#b9b59b";ctx.lineWidth=Math.max(1,size*.0012);ctx.setLineDash([5*scale,7*scale]);ctx.beginPath();ctx.moveTo(toX(-1350),toY(lane));ctx.lineTo(toX(1350),toY(lane));ctx.stroke();ctx.beginPath();ctx.moveTo(toX(lane),toY(-1350));ctx.lineTo(toX(lane),toY(1350));ctx.stroke();ctx.setLineDash([]);}
+   ctx.strokeStyle="#7a8587";ctx.lineWidth=15*scale;ctx.beginPath();ctx.moveTo(toX(165),toY(110));ctx.lineTo(toX(165),toY(164));ctx.stroke();ctx.strokeStyle="#252f38";ctx.lineWidth=10*scale;ctx.beginPath();ctx.moveTo(toX(165),toY(110));ctx.lineTo(toX(165),toY(164));ctx.stroke();
+   ctx.fillStyle="#657b85";ctx.fillRect(toX(141),toY(210),48*scale,40*scale);ctx.fillStyle="#8fd8ff";ctx.fillRect(toX(148),toY(203),34*scale,26*scale);ctx.fillStyle="#f4fbff";ctx.font="bold "+Math.max(7,size*.014)+"px system-ui";ctx.textAlign="center";if(size>250)ctx.fillText("CHROME MOTORS",toX(165),toY(212));
+   ctx.fillStyle="#ffca7a";ctx.strokeStyle="#fff1cf";ctx.lineWidth=Math.max(1,size*.002);ctx.beginPath();ctx.moveTo(toX(165),toY(195));ctx.lineTo(toX(172),toY(183));ctx.lineTo(toX(158),toY(183));ctx.closePath();ctx.fill();ctx.stroke();
+   missionGivers.forEach(giver=>{ctx.fillStyle="#9c7ad7";ctx.strokeStyle="#f2eaff";ctx.lineWidth=Math.max(1,size*.0018);ctx.beginPath();ctx.arc(toX(giver.x),toY(giver.z),Math.max(3,size*.007),0,Math.PI*2);ctx.fill();ctx.stroke();if(size>250){ctx.fillStyle="#f1e9ff";ctx.font="bold 12px system-ui";ctx.textAlign="left";ctx.fillText(giver.name,toX(giver.x)+10,toY(giver.z)-7);}});
+   ctx.fillStyle="#ff4c58";ctx.strokeStyle="#ffffff";ctx.lineWidth=Math.max(1.5,size*.0025);ctx.beginPath();ctx.arc(toX(playerX),toY(playerZ),Math.max(4,size*.009),0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle="#fff";ctx.font="bold "+Math.max(8,size*.013)+"px system-ui";ctx.textAlign="left";ctx.fillText("YOU",toX(playerX)+10,toY(playerZ)-8);ctx.strokeStyle="#d7e4e8";ctx.lineWidth=2;ctx.strokeRect(1,1,size-2,size-2);
+ }
+ function openMissionGiver(index:number){activeMissionGiverIndex=index;const giver=missionGivers[index];missionContactName.textContent=giver.name;missionContactRole.textContent=giver.role;missionContactIntro.textContent=giver.description;missionContactStatus.textContent="";missionPanel.hidden=false;dealershipPanel.hidden=true;careerPanel.hidden=true;mapPanel.hidden=true;updateCareerUI();const expected=Math.floor(career.missionIndex/20);if(career.missionIndex>=MISSIONS.length)missionContactStatus.textContent="The whole career is complete.";else if(index!==expected)missionContactStatus.textContent="This contact unlocks after you finish the current crew's jobs. Your next contact is "+missionGivers[expected].name+".";else if(career.missionComplete)missionContactStatus.textContent="Job complete. Collect your reward here.";else if(career.missionAccepted)missionContactStatus.textContent="You already accepted this job. Finish it, then return here.";else missionContactStatus.textContent="New job available. Accept it here to start tracking progress.";missionClaimButton.disabled=index!==expected||career.missionIndex>=MISSIONS.length||career.missionAccepted&&!career.missionComplete;missionClaimButton.textContent=career.missionComplete&&career.missionAccepted?"CLAIM ₹"+MISSIONS[career.missionIndex].reward.toLocaleString("en-IN"):career.missionAccepted?"MISSION IN PROGRESS":"ACCEPT MISSION";}
+ function openDealership(){dealershipPanel.hidden=false;careerPanel.hidden=true;missionPanel.hidden=true;mapPanel.hidden=true;selectedGarageCarId=career.selectedCarId;updateCareerUI();}
+ function interactNearby(){if(!nearbyInteraction)return;if(nearbyInteraction.type==="dealership")openDealership();else openMissionGiver(nearbyInteraction.index);}
  function animate(){
    requestAnimationFrame(animate);
    fpsFrames++;const fpsNow=performance.now();if(fpsNow-fpsLast>=500){if(!fpsCounter.hidden)fpsCounter.textContent="FPS: "+Math.round(fpsFrames*1000/(fpsNow-fpsLast));fpsFrames=0;fpsLast=fpsNow;}
@@ -393,7 +454,7 @@ async function boot(){
    activeModelMixer?.update(dt);
    tweenGroup.update(performance.now());
    const throttle=(keys.has("ArrowUp")||keys.has("KeyW")?1:0)-(keys.has("ArrowDown")||keys.has("KeyS")?1:0);
-   const steer=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)-(keys.has("ArrowRight")||keys.has("KeyD")?1:0);
+   const steer=(keys.has("ArrowRight")||keys.has("KeyD")?1:0)-(keys.has("ArrowLeft")||keys.has("KeyA")?1:0);
    const braking=keys.has("Space");
    const handbrake=keys.has("ShiftLeft")||keys.has("ShiftRight");
    physicsAccumulator+=dt;
@@ -413,7 +474,7 @@ async function boot(){
    tickCareer(career,{dt,distanceMeters:careerDistance,speedKmh:careerSpeedKmh,drifting:handbrake&&Math.abs(steer)>.12&&careerSpeedKmh>20});
    if(performance.now()-careerUiLast>150){careerUiLast=performance.now();updateCareerUI();}
    if(performance.now()-careerSaveLast>1200){careerSaveLast=performance.now();persistCareer();}
-   if(performance.now()-minimapLast>120){minimapLast=performance.now();const size=minimap.width,scale=size/3000,ctx=mapContext;ctx.clearRect(0,0,size,size);ctx.fillStyle="#101d25";ctx.fillRect(0,0,size,size);ctx.strokeStyle="#788b91";ctx.lineWidth=2;for(const lane of [...roadLanes,-110,110]){const sx=size/2+(lane-p.x)*scale,sy=size/2-(lane-p.z)*scale;ctx.beginPath();ctx.moveTo(sx,0);ctx.lineTo(sx,size);ctx.stroke();ctx.beginPath();ctx.moveTo(0,sy);ctx.lineTo(size,sy);ctx.stroke();}ctx.strokeStyle="#d7c9a2";ctx.lineWidth=1;ctx.strokeRect(1,1,size-2,size-2);const heading=Math.atan2(forward.x,forward.z);ctx.save();ctx.translate(size/2,size/2);ctx.rotate(heading);ctx.fillStyle="#ff4a4a";ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(6,7);ctx.lineTo(0,4);ctx.lineTo(-6,7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();ctx.fillStyle="#d9e8ed";ctx.font="bold 9px system-ui";ctx.fillText("WORLD MAP",7,13);}
+   if(performance.now()-minimapLast>120){minimapLast=performance.now();drawWorldMap(mapContext,minimap.width,p.x,p.z);if(mapOpen)drawWorldMap(worldMapContext,worldMap.width,p.x,p.z);}const dealerDistance=Math.hypot(p.x-165,p.z-190);let nearest:{type:"dealership"}|{type:"mission";index:number}|null=null;let nearestDistance=dealerDistance;if(dealerDistance<28)nearest={type:"dealership"};for(let index=0;index<missionGivers.length;index++){const giver=missionGivers[index];const d=Math.hypot(p.x-giver.x,p.z-giver.z);if(d<24&&d<nearestDistance){nearestDistance=d;nearest={type:"mission",index};}}nearbyInteraction=nearest;interactionButton.hidden=!nearest;if(nearest)interactionButton.textContent=nearest.type==="dealership"?"E · ENTER CHROME MOTORS":"E · TALK TO "+missionGivers[nearest.index].name;
    if(p.y< -5)resetCar();
    car.position.set(p.x,p.y,p.z);contactShadow.position.y=Math.max(.02,-p.y+.025);
    car.quaternion.set(r.x,r.y,r.z,r.w);
