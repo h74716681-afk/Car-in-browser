@@ -54,7 +54,7 @@ addRoad(0,110,1500,18);addRoad(0,-110,1500,18);addRoad(110,0,18,1500);addRoad(-1
 const colliders:{x:number;z:number;w:number;d:number}[]=[];
 const buildingColors=[0x87949a,0xb2a99a,0x647b8a,0x9b8c80,0x718078,0xaaaeb0];
 const buildingGeo=new THREE.BoxGeometry(1,1,1);
-const windowMat=new THREE.MeshBasicMaterial({color:0x9ed6e8});
+const windowMat=new THREE.MeshBasicMaterial({color:0x9ed6e8});\nconst windowBatch=new THREE.InstancedMesh(new THREE.BoxGeometry(2.8,3.2,.18),windowMat,24000);\nconst windowDummy=new THREE.Object3D();let windowCount=0;
 for(let x=-1320;x<=1320;x+=100)for(let z=-1320;z<=1320;z+=100){
  if(Math.abs(x%300)<55||Math.abs(z%300)<55||Math.hypot(x,z)<190||Math.hypot(x-165,z-190)<110)continue;
  if(random()<.17)continue;
@@ -131,7 +131,7 @@ ui.garageCars.addEventListener("click",e=>{const b=(e.target as HTMLElement).clo
 const missions=[{name:"First Drive",goal:700,reward:600},{name:"City Explorer",goal:2400,reward:1200},{name:"Long Haul",goal:6000,reward:2400},{name:"Speed Runner",goal:12000,reward:4500}];
 let missionProgress=Number(localStorage.getItem("cmv-mission-progress")||0),missionIndex=Number(localStorage.getItem("cmv-mission-index")||0);
 function renderMissions(){ui.missionList.innerHTML=missions.map((m,i)=>'<div class="mission '+(i===missionIndex?"current":"")+'"><b>'+m.name+'</b><span>'+(i<missionIndex?"COMPLETED":i===missionIndex?Math.floor(missionProgress)+" / "+m.goal+" m":"LOCKED")+'</span><small>Reward ₹'+m.reward.toLocaleString("en-IN")+'</small></div>').join("");}
-function updateMission(distance:number){if(missionIndex>=missions.length)return;missionProgress+=distance;const m=missions[missionIndex];if(missionProgress>=m.goal){cash+=m.reward;missionIndex++;missionProgress=0;save();localStorage.setItem("cmv-mission-index",String(missionIndex));toast("Mission complete! ₹"+m.reward+" earned.");renderMissions();}}
+function updateMission(distance:number){if(missionIndex>=missions.length)return;missionProgress+=distance;localStorage.setItem("cmv-mission-progress",String(missionProgress));const m=missions[missionIndex];if(missionProgress>=m.goal){cash+=m.reward;missionIndex++;missionProgress=0;localStorage.setItem("cmv-mission-progress","0");save();localStorage.setItem("cmv-mission-index",String(missionIndex));toast("Mission complete! ₹"+m.reward+" earned.");renderMissions();}}
 function bindHold(el:HTMLElement,key:string){const down=(e:Event)=>{e.preventDefault();touchState.add(key);};const up=()=>touchState.delete(key);el.addEventListener("pointerdown",down);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);el.addEventListener("pointerleave",up);}
 document.querySelectorAll<HTMLElement>("[data-control]").forEach(el=>bindHold(el,el.dataset.control!));
 addEventListener("keydown",e=>{keyState.add(e.code);if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code))e.preventDefault();if(e.code==="KeyC")camMode=(camMode+1)%2;if(e.code==="KeyR")resetCar();});
