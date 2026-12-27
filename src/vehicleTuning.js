@@ -11,7 +11,7 @@ export function getSteeringLimit(speed) {
 }
 
 export function getDriftGrip(isRear, handbrake, baseGrip) {
-  return isRear && handbrake ? baseGrip * 0.32 : baseGrip;
+  return isRear && handbrake ? baseGrip * 0.26 : baseGrip;
 }
 
 export function getHandbrakeBrakeForce(speed) {
@@ -21,6 +21,6 @@ export function getHandbrakeBrakeForce(speed) {
 export function getDriftYawTorque(steering, speed, handbrake, groundedWheels) {
   if (!handbrake || groundedWheels < 2 || Math.abs(steering) < 0.05 || Math.abs(speed) < 4) return 0;
   const speedFactor = clamp((Math.abs(speed) - 4) / 16, 0, 1);
-  const magnitude = Math.min(2600, 700 + speedFactor * 1900);
+  const magnitude = Math.min(3200, 850 + speedFactor * 2350);
   return clamp(steering, -1, 1) * magnitude;
 }

@@ -39,3 +39,37 @@
 #render-distance{display:block;width:100%;margin:10px 0 4px;accent-color:#8fd8ff;cursor:pointer}
 #render-distance-value{float:right;color:#8fd8ff;font-weight:800;font-variant-numeric:tabular-nums}
 #settings-panel label[for="render-distance"]{margin-top:22px}
+
+#career-button{pointer-events:auto;position:fixed;top:58px;right:278px;z-index:8;background:#0a1722e8;color:#fff;border:1px solid #ffca7a88;border-radius:8px;padding:11px 14px;font-size:10px;letter-spacing:.12em}
+#career-panel{position:fixed;z-index:22;right:18px;top:112px;width:min(390px,calc(100vw - 24px));max-height:min(78vh,760px);overflow:auto;padding:18px;background:linear-gradient(145deg,#152535f5,#080f18f7);border:1px solid #ffca7a88;border-radius:16px;box-shadow:0 24px 80px #000c;color:#f4f8fc;backdrop-filter:blur(24px)}
+#career-panel[hidden]{display:none}
+#career-panel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+#career-panel header strong{display:block;font-size:14px;letter-spacing:.16em}
+#career-panel header small{display:block;color:#ffca7a;font-size:9px;letter-spacing:.2em;margin-top:5px}
+#career-close{pointer-events:auto;border:1px solid #ffffff33;background:#ffffff12;color:white;border-radius:8px;width:34px;height:34px;font-size:22px}
+.career-wallet{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;background:linear-gradient(110deg,#263c42,#152b2c);border:1px solid #b8e9b933;border-radius:10px;margin-bottom:18px}
+.career-wallet span,.career-section-title{font-size:9px;letter-spacing:.16em;color:#a8c1cf;font-weight:800}
+.career-wallet strong{font-size:22px;color:#a7f4bd;font-variant-numeric:tabular-nums}
+.career-section-title{display:flex;justify-content:space-between;margin:17px 0 9px;color:#ffcf89}
+#mission-title{display:block;font-size:14px;letter-spacing:.04em}
+#mission-description,#garage-status,#garage-car-info{font-size:11px;line-height:1.5;color:#b9c9d5}
+#mission-description{margin:6px 0 12px}
+.mission-track{height:9px;border-radius:99px;background:#ffffff18;overflow:hidden}
+#mission-progress-bar{height:100%;width:0;background:linear-gradient(90deg,#64d7ff,#a7f4bd);border-radius:99px;transition:width .18s}
+.mission-meta{display:flex;justify-content:space-between;margin:8px 0 10px;font:700 10px ui-monospace,monospace;color:#c5d7e2}
+#mission-reward{color:#a7f4bd}
+#mission-claim,#car-buy,#car-sell{pointer-events:auto;border:1px solid #8fd8ff66;background:#122a39;color:#f5fbff;border-radius:8px;padding:11px 12px;font-size:10px;font-weight:900;letter-spacing:.12em}
+#mission-claim{width:100%;background:#173e36;border-color:#a7f4bd55}
+#mission-claim:disabled{opacity:.55}
+#garage-select{pointer-events:auto;width:100%;padding:11px;border-radius:8px;border:1px solid #8fd8ff66;background:#0b1722;color:white;font-weight:700}
+#garage-car-info{margin:8px 0}
+.garage-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#car-buy{background:#254a35;border-color:#a7f4bd66}
+#car-sell{background:#352b20;border-color:#ffca7a66}
+#career-panel p{margin:8px 0}
+.career-stats{display:grid;grid-template-columns:1fr;gap:7px;margin-top:14px;padding-top:12px;border-top:1px solid #ffffff1c}
+.career-stats span{display:flex;justify-content:space-between;color:#9fb3c2;font-size:10px;letter-spacing:.05em}
+.career-stats b{color:#f3f8fc;font-variant-numeric:tabular-nums}
+@media(hover:none),(max-width:900px){#career-button{top:58px;right:250px;padding:9px 10px;font-size:9px}#career-panel{top:108px;right:12px;max-height:72vh}}
+@media(max-width:520px){#career-button{top:58px;right:244px;padding:8px 8px;font-size:8px;letter-spacing:.06em}}
+@media(max-height:500px){#career-button{top:10px;right:248px}#career-panel{top:60px;max-height:82vh}}

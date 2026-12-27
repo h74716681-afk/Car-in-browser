@@ -5,6 +5,9 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { SSAOPass } from "three/examples/jsm/postprocessing/SSAOPass.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Sky } from "three/examples/jsm/objects/Sky.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Group as TweenGroup, Tween, Easing } from "@tweenjs/tween.js";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
@@ -14,6 +17,7 @@ import { createProceduralSurfaceMaps, createProceduralAtlas } from "./procedural
 import { getCameraShake } from "./cameraEffects.js";
 import { EngineAudio } from "./audioEngine.js";
 import { getGraphicsPreset } from "./graphicsSettings.js";
+import { CAR_CATALOG, MISSIONS, createCareerState, getCurrentMission, tickCareer, claimMission, buyCar, sellCar, selectCar } from "./career.js";
 import "./style.css";
 
 const mount=document.querySelector<HTMLDivElement>("#game")!;
@@ -32,20 +36,82 @@ const minimap=document.querySelector<HTMLCanvasElement>("#minimap")!;
 const mapContext=minimap.getContext("2d")!;
 const renderDistanceInput=document.querySelector<HTMLInputElement>("#render-distance")!;
 const renderDistanceValue=document.querySelector<HTMLOutputElement>("#render-distance-value")!;
+const careerButton=document.querySelector<HTMLButtonElement>("#career-button")!;
+const careerPanel=document.querySelector<HTMLElement>("#career-panel")!;
+const careerClose=document.querySelector<HTMLButtonElement>("#career-close")!;
+const careerMoney=document.querySelector<HTMLElement>("#career-money")!;
+const missionCount=document.querySelector<HTMLElement>("#mission-count")!;
+const missionTitle=document.querySelector<HTMLElement>("#mission-title")!;
+const missionDescription=document.querySelector<HTMLElement>("#mission-description")!;
+const missionProgress=document.querySelector<HTMLElement>("#mission-progress")!;
+const missionProgressBar=document.querySelector<HTMLElement>("#mission-progress-bar")!;
+const missionReward=document.querySelector<HTMLElement>("#mission-reward")!;
+const missionClaimButton=document.querySelector<HTMLButtonElement>("#mission-claim")!;
+const garageSelect=document.querySelector<HTMLSelectElement>("#garage-select")!;
+const carBuyButton=document.querySelector<HTMLButtonElement>("#car-buy")!;
+const carSellButton=document.querySelector<HTMLButtonElement>("#car-sell")!;
+const garageStatus=document.querySelector<HTMLElement>("#garage-status")!;
+const garageCarInfo=document.querySelector<HTMLElement>("#garage-car-info")!;
+const careerCompleted=document.querySelector<HTMLElement>("#career-completed")!;
+const careerDistance=document.querySelector<HTMLElement>("#career-distance")!;
+const careerBestSpeed=document.querySelector<HTMLElement>("#career-best-speed")!;
+
 async function boot(){
+ let savedCareer=null;try{savedCareer=JSON.parse(localStorage.getItem("motorverse-career")||"null");}catch{savedCareer=null;}
+ const career=createCareerState(savedCareer);
+ let selectedGarageCarId=career.selectedCarId;
+ let careerSaveLast=0,careerUiLast=0;
+ const persistCareer=()=>localStorage.setItem("motorverse-career",JSON.stringify(career));
+ function updateCareerUI(){
+   careerMoney.textContent="₹"+career.money.toLocaleString("en-IN");
+   const mission=MISSIONS[career.missionIndex];
+   if(mission){
+     missionCount.textContent=String(mission.id).padStart(2,"0")+" / 100";
+     missionTitle.textContent=mission.title;
+     missionDescription.textContent=mission.description;
+     const progress=Math.min(mission.target,career.missionProgress);
+     const unit=mission.type==="speed"?"km/h":mission.type==="drift"||mission.type==="time"?"s":"m";
+     missionProgress.textContent=progress.toFixed(mission.type==="distance"||mission.type==="speed"?0:1)+" / "+mission.target+" "+unit;
+     missionProgressBar.style.width=(Math.min(1,progress/mission.target)*100)+"%";
+     missionReward.textContent="REWARD ₹"+mission.reward.toLocaleString("en-IN");
+     missionClaimButton.disabled=!career.missionComplete;
+     missionClaimButton.textContent=career.missionComplete?"CLAIM ₹"+mission.reward.toLocaleString("en-IN"):"MISSION IN PROGRESS";
+   }else{
+     missionCount.textContent="100 / 100";missionTitle.textContent="CAREER COMPLETE";missionDescription.textContent="You cleared every current mission. Keep driving and building your garage.";missionProgress.textContent="100 missions cleared";missionProgressBar.style.width="100%";missionReward.textContent="ALL REWARDS CLAIMED";missionClaimButton.disabled=true;missionClaimButton.textContent="CAREER COMPLETE";
+   }
+   const owned=new Set(career.ownedCars);
+   garageSelect.innerHTML=CAR_CATALOG.map(car=>'<option value="'+car.id+'">'+car.name+' · '+(owned.has(car.id)?"OWNED":"₹"+car.price.toLocaleString("en-IN"))+'</option>').join("");
+   garageSelect.value=selectedGarageCarId;
+   const selected=CAR_CATALOG.find(car=>car.id===selectedGarageCarId)||CAR_CATALOG[0];
+   const isOwned=owned.has(selected.id);
+   garageCarInfo.textContent=selected.className+" · POWER "+Math.round(selected.power*100)+" · GRIP "+Math.round(selected.grip*100)+" · HANDLING "+Math.round(selected.handling*100);
+   carBuyButton.textContent=isOwned?(career.selectedCarId===selected.id?"CURRENT CAR":"SELECT CAR"):"BUY ₹"+selected.price.toLocaleString("en-IN");
+   carBuyButton.disabled=!isOwned&&career.money<selected.price;
+   carSellButton.disabled=!isOwned||selected.id===CAR_CATALOG[0].id;
+   careerCompleted.textContent=career.completedMissions.length+" / 100";
+   careerDistance.textContent=(career.totalDistance/1000).toFixed(1)+" km";
+   careerBestSpeed.textContent=Math.round(career.bestSpeed)+" km/h";
+ }
+ careerButton.addEventListener("click",()=>{careerPanel.hidden=!careerPanel.hidden;settingsPanel.hidden=true;});
+ careerClose.addEventListener("click",()=>{careerPanel.hidden=true;});
+ missionClaimButton.addEventListener("click",()=>{if(claimMission(career)){persistCareer();updateCareerUI();garageStatus.textContent="Mission reward added to your wallet."; }});
+ garageSelect.addEventListener("change",()=>{selectedGarageCarId=garageSelect.value;updateCareerUI();});
+ carBuyButton.addEventListener("click",()=>{const selected=CAR_CATALOG.find(car=>car.id===selectedGarageCarId);if(!selected)return;if(career.ownedCars.includes(selected.id)){if(selectCar(career,selected.id)){persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent=selected.name+" selected.";}}else if(buyCar(career,selected.id)){persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent=selected.name+" purchased. Enjoy your new ride."; }else garageStatus.textContent="Not enough cash for this car.";updateCareerUI();});
+ carSellButton.addEventListener("click",()=>{const sold=sellCar(career,selectedGarageCarId);if(sold>0){const selected=CAR_CATALOG.find(car=>car.id===career.selectedCarId)||CAR_CATALOG[0];persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent="Car sold for ₹"+sold.toLocaleString("en-IN")+". ";selectedGarageCarId=career.selectedCarId;}else garageStatus.textContent="This car cannot be sold.";updateCareerUI();});
+ updateCareerUI();
  await RAPIER.init();
- const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bbbd0);scene.fog=new THREE.FogExp2(0x9bbbd0,.00155);const volumetricFogUniforms={time:{value:0},density:{value:.45}};
+ const scene=new THREE.Scene();scene.background=null;scene.fog=new THREE.FogExp2(0xa6c2d3,.00135);const sky=new Sky();sky.scale.setScalar(4500);sky.material.uniforms["turbidity"].value=7;sky.material.uniforms["rayleigh"].value=1.8;sky.material.uniforms["mieCoefficient"].value=.004;sky.material.uniforms["mieDirectionalG"].value=.82;sky.material.uniforms["sunPosition"].value.set(-.48,.72,.5).normalize().multiplyScalar(4500);scene.add(sky);const volumetricFogUniforms={time:{value:0},density:{value:.45}};
  const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,2400);
  let renderDistance=Math.max(400,Math.min(1800,Number(localStorage.getItem("motorverse-render-distance")||"1000")));
  camera.far=renderDistance;camera.updateProjectionMatrix();
  renderDistanceInput.value=String(renderDistance);renderDistanceValue.textContent=renderDistance+" m";
- const savedQuality=localStorage.getItem("motorverse-quality")||"high";const initialGraphics=getGraphicsPreset(savedQuality);const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,initialGraphics.pixelRatio));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;mount.appendChild(renderer.domElement);const pmremGenerator=new THREE.PMREMGenerator(renderer);const environment=pmremGenerator.fromScene(new RoomEnvironment(),0.04).texture;scene.environment=environment;pmremGenerator.dispose();const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));const ssaoPass=new SSAOPass(scene,camera,innerWidth,innerHeight);ssaoPass.kernelRadius=12;ssaoPass.minDistance=.005;ssaoPass.maxDistance=.12;composer.addPass(ssaoPass);const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),initialGraphics.bloom,.35,.88);composer.addPass(bloomPass);
- scene.add(new THREE.HemisphereLight(0xc8e5ff,0x435044,1.7)); const sun=new THREE.DirectionalLight(0xffedcf,3); sun.position.set(-100,150,70); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-300;sun.shadow.camera.right=300;sun.shadow.camera.top=300;sun.shadow.camera.bottom=-300;sun.shadow.camera.near=.1;sun.shadow.camera.far=650;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;scene.add(sun);
+ const savedQuality=localStorage.getItem("motorverse-quality")||"high";const initialGraphics=getGraphicsPreset(savedQuality);const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,initialGraphics.pixelRatio));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;mount.appendChild(renderer.domElement);const pmremGenerator=new THREE.PMREMGenerator(renderer);const environment=pmremGenerator.fromScene(new RoomEnvironment(),0.04).texture;scene.environment=environment;pmremGenerator.dispose();const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));const ssaoPass=new SSAOPass(scene,camera,innerWidth,innerHeight);ssaoPass.kernelRadius=12;ssaoPass.minDistance=.005;ssaoPass.maxDistance=.12;composer.addPass(ssaoPass);const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),initialGraphics.bloom,.35,.88);composer.addPass(bloomPass);
+ scene.add(new THREE.HemisphereLight(0xc8e5ff,0x435044,1.05)); const sun=new THREE.DirectionalLight(0xffedcf,2.15); sun.position.set(-100,150,70); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-300;sun.shadow.camera.right=300;sun.shadow.camera.top=300;sun.shadow.camera.bottom=-300;sun.shadow.camera.near=.1;sun.shadow.camera.far=650;sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;scene.add(sun);
  const world=new RAPIER.World({x:0,y:-9.81,z:0}); world.timestep=1/240;const worldGeometryBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
  const surfaceData=createProceduralSurfaceMaps(256,2026);const normalPixels=new Uint8Array(surfaceData.normal.length);normalPixels.set(surfaceData.normal);const roughnessPixels=new Uint8Array(surfaceData.roughness.length);roughnessPixels.set(surfaceData.roughness);const normalTexture=new THREE.DataTexture(normalPixels,surfaceData.size,surfaceData.size,THREE.RGBAFormat);normalTexture.wrapS=normalTexture.wrapT=THREE.RepeatWrapping;normalTexture.repeat.set(64,64);normalTexture.magFilter=THREE.LinearFilter;normalTexture.minFilter=THREE.LinearMipmapLinearFilter;normalTexture.generateMipmaps=true;normalTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());normalTexture.needsUpdate=true;const roughnessTexture=new THREE.DataTexture(roughnessPixels,surfaceData.size,surfaceData.size,THREE.RGBAFormat);roughnessTexture.wrapS=roughnessTexture.wrapT=THREE.RepeatWrapping;roughnessTexture.repeat.set(64,64);roughnessTexture.magFilter=THREE.LinearFilter;roughnessTexture.minFilter=THREE.LinearMipmapLinearFilter;roughnessTexture.generateMipmaps=true;roughnessTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());roughnessTexture.needsUpdate=true;const groundGeometry=new THREE.PlaneGeometry(3000,3000);groundGeometry.setAttribute("uv2",groundGeometry.attributes.uv);const groundMaterial=new THREE.MeshStandardMaterial({color:0x536451,roughness:.95,normalMap:normalTexture,roughnessMap:roughnessTexture,aoMap:roughnessTexture,aoMapIntensity:.28});groundMaterial.normalScale.set(.22,.22);const ground=new THREE.Mesh(groundGeometry,groundMaterial); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
  const floor=world.createRigidBody(RAPIER.RigidBodyDesc.fixed()); world.createCollider(RAPIER.ColliderDesc.cuboid(1500,.2,1500).setTranslation(0,-.2,0),floor);
  const lakeGeometry=new THREE.PlaneGeometry(150,100);const lake=new Reflector(lakeGeometry,{clipBias:.003,textureWidth:initialGraphics.reflectionSize||128,textureHeight:initialGraphics.reflectionSize||128,color:0x668b9a});lake.rotation.x=-Math.PI/2;lake.position.set(445,.035,-420);scene.add(lake);
- function applyGraphicsSettings(name:string){const preset=getGraphicsPreset(name);const renderScale=Math.min(window.devicePixelRatio||1,preset.pixelRatio);renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight);composer.setPixelRatio(renderScale);composer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=shadowsToggle.checked;sun.shadow.mapSize.set(Math.min(2048,preset.shadowMapSize),Math.min(2048,preset.shadowMapSize));if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}sun.shadow.radius=name==="extreme"?6:name==="ultra"?4:name==="high"?3:1;ssaoPass.enabled=preset.ambientOcclusion;bloomPass.enabled=preset.bloom>0;bloomPass.strength=preset.bloom;(scene.fog as THREE.FogExp2).density=preset.fogDensity;volumetricFogUniforms.density.value=preset.volumetricFog;const reflectionSize=Math.max(128,preset.reflectionSize);lake.visible=preset.reflectionSize>0;lake.getRenderTarget().setSize(reflectionSize,reflectionSize);qualitySelect.value=name;localStorage.setItem("motorverse-quality",name);}
+ function applyGraphicsSettings(name:string){const preset=getGraphicsPreset(name);const renderScale=Math.min(window.devicePixelRatio||1,preset.pixelRatio);renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight);composer.setPixelRatio(renderScale);composer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=shadowsToggle.checked;sun.shadow.mapSize.set(Math.min(2048,preset.shadowMapSize),Math.min(2048,preset.shadowMapSize));if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}sun.shadow.radius=name==="extreme"?6:name==="ultra"?4:name==="high"?3:1;ssaoPass.enabled=preset.ambientOcclusion;bloomPass.enabled=preset.bloom>0;bloomPass.strength=Math.min(preset.bloom,.26);(scene.fog as THREE.FogExp2).density=preset.fogDensity;volumetricFogUniforms.density.value=preset.volumetricFog;const reflectionSize=Math.max(128,preset.reflectionSize);lake.visible=preset.reflectionSize>0;lake.getRenderTarget().setSize(reflectionSize,reflectionSize);qualitySelect.value=name;localStorage.setItem("motorverse-quality",name);}
  qualitySelect.value=savedQuality;applyGraphicsSettings(savedQuality);fpsCounter.hidden=!fpsToggle.checked;
  settingsButton.addEventListener("click",()=>{settingsPanel.hidden=!settingsPanel.hidden;});settingsClose.addEventListener("click",()=>{settingsPanel.hidden=true;});qualitySelect.addEventListener("change",()=>applyGraphicsSettings(qualitySelect.value));
  renderDistanceInput.addEventListener("input",()=>{renderDistance=Number(renderDistanceInput.value);camera.far=renderDistance;camera.updateProjectionMatrix();renderDistanceValue.textContent=renderDistance+" m";localStorage.setItem("motorverse-render-distance",String(renderDistance));});fpsToggle.addEventListener("change",()=>{fpsCounter.hidden=!fpsToggle.checked;localStorage.setItem("motorverse-fps",String(fpsToggle.checked));});shadowsToggle.addEventListener("change",()=>{renderer.shadowMap.enabled=shadowsToggle.checked;localStorage.setItem("motorverse-shadows",String(shadowsToggle.checked));});
@@ -91,7 +157,7 @@ async function boot(){
  const poleMat=new THREE.MeshStandardMaterial({color:0x414a50,metalness:.72,roughness:.4});
  const poleBatch=new THREE.InstancedMesh(poleGeometry,poleMat,640);
  const lampHeadGeometry=new THREE.BoxGeometry(.72,.18,.34);
- const lampHeadMat=new THREE.MeshStandardMaterial({color:0xd9e4e8,metalness:.35,roughness:.3,emissive:0xffd89a,emissiveIntensity:.7});
+ const lampHeadMat=new THREE.MeshStandardMaterial({color:0xd9e4e8,metalness:.35,roughness:.3,emissive:0xffd89a,emissiveIntensity:.22});
  const lampHeadBatch=new THREE.InstancedMesh(lampHeadGeometry,lampHeadMat,640);
  const poleDummy=new THREE.Object3D();let lampCount=0;
  for(const lane of roadLanes)for(let along=-1260;along<=1260;along+=168)for(const side of [-1,1])for(const axis of [0,1]){
@@ -235,7 +301,7 @@ async function boot(){
  const tailMat=new THREE.MeshStandardMaterial({color:0x9f0713,emissive:0x6d0008,emissiveIntensity:.45});
  const tailLamps:THREE.Mesh[]=[];
  for(const x of [-.72,.72]){
-   const head=new THREE.Mesh(new THREE.BoxGeometry(.52,.15,.055),new THREE.MeshPhysicalMaterial({color:0xdcecff,metalness:.2,roughness:.08,clearcoat:1,emissive:0x9bbde8,emissiveIntensity:.45}));head.position.set(x,.91,2.19);car.add(head);const led=new THREE.Mesh(new THREE.BoxGeometry(.4,.025,.025),lampMat);led.position.set(x,.94,2.225);car.add(led);
+   const head=new THREE.Mesh(new THREE.BoxGeometry(.52,.15,.055),new THREE.MeshPhysicalMaterial({color:0xdcecff,metalness:.2,roughness:.08,clearcoat:1,emissive:0x9bbde8,emissiveIntensity:.22}));head.position.set(x,.91,2.19);car.add(head);const led=new THREE.Mesh(new THREE.BoxGeometry(.4,.025,.025),lampMat);led.position.set(x,.94,2.225);car.add(led);
    const tail=new THREE.Mesh(new THREE.BoxGeometry(.48,.17,.045),tailMat);tail.position.set(x,.91,-2.19);car.add(tail);tailLamps.push(tail);
  }
  for(const x of [-.72,.72]){const mirror=new THREE.Mesh(new THREE.BoxGeometry(.22,.13,.3),paint);mirror.position.set(x*1.42,1.28,.72);car.add(mirror);const mirrorGlass=new THREE.Mesh(new THREE.BoxGeometry(.16,.075,.012),new THREE.MeshPhysicalMaterial({color:0x91b4c6,metalness:.8,roughness:.12,clearcoat:1}));mirrorGlass.position.set(x*1.42,1.29,.87);car.add(mirrorGlass);const arch=new THREE.Mesh(new THREE.TorusGeometry(.5,.065,8,36,Math.PI),trimMat);arch.rotation.y=Math.PI/2;arch.position.set(x*1.4,.02,1.35);car.add(arch);const rearArch=arch.clone();rearArch.position.z=-1.35;car.add(rearArch);}const splitter=new THREE.Mesh(new THREE.BoxGeometry(2.05,.09,.38),trimMat);splitter.position.set(0,.39,2.08);car.add(splitter);const grille=new THREE.Mesh(new THREE.BoxGeometry(.8,.2,.035),new THREE.MeshStandardMaterial({color:0x080c10,metalness:.25,roughness:.8}));grille.position.set(0,.62,2.205);car.add(grille);const diffuser=new THREE.Mesh(new THREE.BoxGeometry(1.5,.12,.38),trimMat);diffuser.position.set(0,.37,-2.05);car.add(diffuser);
@@ -272,12 +338,58 @@ async function boot(){
  let driveSpeed=0;
  let steeringAngle=0;
  const vehicle=new ArcadeVehicleController(world,rb);
+ const gltfLoader=new GLTFLoader();
+ const tweenGroup=new TweenGroup();
+ const carModelCache=new Map<string,{root:THREE.Group;mixer:THREE.AnimationMixer|null}>();
+ let activeCarModel:THREE.Group|null=null;
+ let activeModelMixer:THREE.AnimationMixer|null=null;
+ function applyCarPerformance(carInfo:{power:number;grip:number;handling:number}){vehicle.setPerformance({power:carInfo.power,grip:carInfo.grip,handling:carInfo.handling});}
+ async function loadCarModel(carId:string){
+   const carInfo=CAR_CATALOG.find(item=>item.id===carId)||CAR_CATALOG[0];
+   try{
+     let cached=carModelCache.get(carId);
+     if(!cached){
+       let gltf;
+       try{gltf=await gltfLoader.loadAsync(carInfo.model);}
+       catch(primaryError){
+         console.warn("Primary CC0 drivable model host failed; trying the CC0 static fallback.",primaryError);
+         gltf=await gltfLoader.loadAsync("https://cdn.mint.gg/owned-artifacts/a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922");
+       }
+       const modelRoot=gltf.scene;
+       const originalBounds=new THREE.Box3().setFromObject(modelRoot);
+       const originalSize=originalBounds.getSize(new THREE.Vector3());
+       const longest=Math.max(originalSize.x,originalSize.z);
+       if(longest<.01)throw new Error("Car model has invalid dimensions");
+       modelRoot.scale.setScalar(4.5/longest);
+       const scaledBounds=new THREE.Box3().setFromObject(modelRoot);
+       const center=scaledBounds.getCenter(new THREE.Vector3());
+       modelRoot.position.set(-center.x,-.43-scaledBounds.min.y+.025,-center.z);
+       modelRoot.traverse(object=>{const mesh=object as THREE.Mesh;if(!mesh.isMesh)return;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=true;const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];for(const material of materials){const physical=material as THREE.MeshStandardMaterial;if("envMapIntensity" in physical)physical.envMapIntensity=1.1;if(physical.color)physical.color.set(carInfo.paintColor);}});
+       const mixer=gltf.animations.length?new THREE.AnimationMixer(modelRoot):null;
+       if(mixer){const drive=gltf.animations.find(clip=>clip.name.toLowerCase().includes("drive"))||gltf.animations[0];mixer.clipAction(drive).play();}
+       cached={root:modelRoot,mixer};carModelCache.set(carId,cached);
+     }
+     if(activeCarModel&&activeCarModel.parent)activeCarModel.parent.remove(activeCarModel);
+     for(const child of car.children)if(child!==contactShadow)child.visible=false;
+     activeCarModel=cached.root;activeModelMixer=cached.mixer;car.add(activeCarModel);
+     const targetScale=activeCarModel.scale.clone();activeCarModel.scale.setScalar(.001);new Tween(activeCarModel.scale,tweenGroup).to({x:targetScale.x,y:targetScale.y,z:targetScale.z},420).easing(Easing.Back.Out).start();
+     garageStatus.textContent=carInfo.name+" 3D model loaded.";
+   }catch(error){
+     console.warn("Could not load external car model; keeping the built-in fallback.",error);
+     garageStatus.textContent="3D model host unavailable. Built-in car remains active.";
+   }
+ }
+ applyCarPerformance(CAR_CATALOG.find(item=>item.id===career.selectedCarId)||CAR_CATALOG[0]);
+ void loadCarModel(career.selectedCarId);
  let visualPitch=0;
  let visualRoll=0;
+ let previousCareerX=0,previousCareerZ=12;
  function animate(){
    requestAnimationFrame(animate);
    fpsFrames++;const fpsNow=performance.now();if(fpsNow-fpsLast>=500){if(!fpsCounter.hidden)fpsCounter.textContent="FPS: "+Math.round(fpsFrames*1000/(fpsNow-fpsLast));fpsFrames=0;fpsLast=fpsNow;}
    const dt=Math.min(clock.getDelta(),.033);
+   activeModelMixer?.update(dt);
+   tweenGroup.update(performance.now());
    const throttle=(keys.has("ArrowUp")||keys.has("KeyW")?1:0)-(keys.has("ArrowDown")||keys.has("KeyS")?1:0);
    const steer=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)-(keys.has("ArrowRight")||keys.has("KeyD")?1:0);
    const braking=keys.has("Space");
@@ -293,6 +405,12 @@ async function boot(){
    velocity.set(resolved.x,0,resolved.z);
    forward.set(0,0,1).applyQuaternion(new THREE.Quaternion(r.x,r.y,r.z,r.w));
    driveSpeed=velocity.dot(forward);
+   const careerSpeedKmh=Math.abs(driveSpeed)*3.6;
+   const careerDistance=Math.hypot(p.x-previousCareerX,p.z-previousCareerZ);
+   previousCareerX=p.x;previousCareerZ=p.z;
+   tickCareer(career,{dt,distanceMeters:careerDistance,speedKmh:careerSpeedKmh,drifting:handbrake&&Math.abs(steer)>.12&&careerSpeedKmh>20});
+   if(performance.now()-careerUiLast>150){careerUiLast=performance.now();updateCareerUI();}
+   if(performance.now()-careerSaveLast>1200){careerSaveLast=performance.now();persistCareer();}
    if(performance.now()-minimapLast>120){minimapLast=performance.now();const size=minimap.width,scale=size/3000,ctx=mapContext;ctx.clearRect(0,0,size,size);ctx.fillStyle="#101d25";ctx.fillRect(0,0,size,size);ctx.strokeStyle="#788b91";ctx.lineWidth=2;for(const lane of [...roadLanes,-110,110]){const sx=size/2+(lane-p.x)*scale,sy=size/2-(lane-p.z)*scale;ctx.beginPath();ctx.moveTo(sx,0);ctx.lineTo(sx,size);ctx.stroke();ctx.beginPath();ctx.moveTo(0,sy);ctx.lineTo(size,sy);ctx.stroke();}ctx.strokeStyle="#d7c9a2";ctx.lineWidth=1;ctx.strokeRect(1,1,size-2,size-2);const heading=Math.atan2(forward.x,forward.z);ctx.save();ctx.translate(size/2,size/2);ctx.rotate(heading);ctx.fillStyle="#ff4a4a";ctx.strokeStyle="#fff";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(6,7);ctx.lineTo(0,4);ctx.lineTo(-6,7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();ctx.fillStyle="#d9e8ed";ctx.font="bold 9px system-ui";ctx.fillText("WORLD MAP",7,13);}
    if(p.y< -5)resetCar();
    car.position.set(p.x,p.y,p.z);contactShadow.position.y=Math.max(.02,-p.y+.025);
@@ -301,7 +419,7 @@ async function boot(){
    steeringAngle=(vehicle.wheels[0].steering+vehicle.wheels[1].steering)*.5;
    wheels.forEach((w,i)=>{w.rotation.x=vehicle.wheels[[2,0,3,1][i]].spin;});
    steeringPivots.forEach((pivot,i)=>{const wheel=vehicle.wheels[[2,0,3,1][i]];pivot.position.y=-wheel.compression;pivot.rotation.y=wheel.steering;});
-   tailLamps.forEach(l=>{(l.material as THREE.MeshStandardMaterial).emissiveIntensity=(braking||handbrake)?3:0.45;});
+   tailLamps.forEach(l=>{(l.material as THREE.MeshStandardMaterial).emissiveIntensity=(braking||handbrake)?1.2:0.28;});
    const speedKmh=Math.abs(driveSpeed)*3.6;speedEl.textContent=String(Math.round(speedKmh)).padStart(3,"0");
    audio.update(speedKmh,Math.max(0,throttle),handbrake&&Math.abs(steer)>0);
    target.set(0,mode?2.15:5.3,mode?1:-10.5).applyQuaternion(car.quaternion).add(car.position);
