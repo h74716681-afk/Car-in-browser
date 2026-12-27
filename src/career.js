@@ -43,6 +43,7 @@ export function createCareerState(saved) {
     missionIndex: Math.max(0, Math.min(MISSIONS.length, Math.floor(source.missionIndex || 0))),
     missionProgress: Math.max(0, Number(source.missionProgress) || 0),
     missionComplete: Boolean(source.missionComplete),
+    missionAccepted: Boolean(source.missionAccepted),
     completedMissions: Array.isArray(source.completedMissions) ? source.completedMissions.filter(n => Number.isInteger(n) && n > 0 && n <= 100) : [],
     totalDistance: Math.max(0, Number(source.totalDistance) || 0),
     bestSpeed: Math.max(0, Number(source.bestSpeed) || 0)
@@ -59,7 +60,7 @@ export function tickCareer(state, metrics) {
   const speed = Math.max(0, Number(metrics.speedKmh) || 0);
   state.totalDistance += distance;
   state.bestSpeed = Math.max(state.bestSpeed, speed);
-  if (state.missionComplete || state.missionIndex >= MISSIONS.length) return state;
+  if (!state.missionAccepted || state.missionComplete || state.missionIndex >= MISSIONS.length) return state;
   const mission = getCurrentMission(state);
   if (mission.type === "distance") state.missionProgress += distance;
   if (mission.type === "speed") state.missionProgress = Math.max(state.missionProgress, speed);
@@ -69,14 +70,22 @@ export function tickCareer(state, metrics) {
   return state;
 }
 
+export function acceptMission(state, giverIndex) {
+  if (state.missionAccepted || state.missionComplete || state.missionIndex >= MISSIONS.length) return false;
+  if (Math.floor(state.missionIndex / 20) !== giverIndex) return false;
+  state.missionAccepted = true;
+  return true;
+}
+
 export function claimMission(state) {
-  if (!state.missionComplete || state.missionIndex >= MISSIONS.length) return false;
+  if (!state.missionAccepted || !state.missionComplete || state.missionIndex >= MISSIONS.length) return false;
   const mission = MISSIONS[state.missionIndex];
   state.money += mission.reward;
   state.completedMissions.push(mission.id);
   state.missionIndex += 1;
   state.missionProgress = 0;
   state.missionComplete = false;
+  state.missionAccepted = false;
   return true;
 }
 
