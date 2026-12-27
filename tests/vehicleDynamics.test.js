@@ -30,3 +30,15 @@ test("handbrake preserves forward momentum and permits more lateral slip", () =>
   assert.ok(handbrake.forwardSpeed > 19);
   assert.ok(handbrake.lateralSpeed > normal.lateralSpeed * 2);
 });
+
+\ntest("steering input stays correctly signed at forward speed", () => {
+  assert.ok(getSteeringState(-1, 24).yawRate < 0);
+  assert.ok(getSteeringState(1, 24).yawRate > 0);
+});
+
+test("handbrake keeps substantially more lateral momentum for a drift", () => {
+  const drift = applyBrakeAndGrip(25, 8, false, true, 0.1);
+  const grip = applyBrakeAndGrip(25, 8, false, false, 0.1);
+  assert.ok(drift.lateralSpeed > 7.5);
+  assert.ok(grip.lateralSpeed < drift.lateralSpeed);
+});
