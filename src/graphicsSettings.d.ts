@@ -7,6 +7,7 @@ export interface GraphicsPreset {
   fogDensity: number;
   reflectionSize: number;
   volumetricFog: number;
+  motionBlur: boolean;
 }
 export declare const GRAPHICS_PRESETS: readonly GraphicsPresetName[];
 export declare function getGraphicsPreset(name: string): GraphicsPreset;

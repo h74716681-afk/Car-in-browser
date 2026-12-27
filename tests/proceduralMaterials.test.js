@@ -37,3 +37,14 @@ test("building atlas avoids harsh per-pixel grain", () => {
   const atlas = createProceduralAtlas(128, 4, 77);
   assert.ok(meanHorizontalDifference(atlas.pixels, 128, 0) < 9);
 });
+
+test("surface roughness map encodes dry, wet and puddle materials", () => {
+  const maps = createProceduralSurfaceMaps(64, 2026);
+  const values = new Set();
+  for (let i = 0; i < maps.roughness.length; i += 4) values.add(maps.roughness[i]);
+  assert.ok(values.has(204), "dry asphalt should use roughness 0.8");
+  assert.ok(values.has(51), "wet asphalt should use roughness 0.2");
+  assert.ok(values.has(0), "puddles should use roughness 0");
+  assert.equal(maps.ao.length, 64 * 64 * 4);
+  assert.ok(maps.ao.every(value => value >= 0 && value <= 255));
+});
