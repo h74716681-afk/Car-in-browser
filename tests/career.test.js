@@ -71,3 +71,10 @@ test("missions must be accepted from the matching mission giver", () => {
   assert.equal(acceptMission(state, 0), false);
   assert.equal(acceptMission(state, 1), true);
 });
+
+test("old career saves do not silently count a mission as accepted", () => {
+  const state = createCareerState({ missionProgress: 900, missionComplete: true, missionIndex: 0 });
+  assert.equal(state.missionAccepted, false);
+  assert.equal(state.missionComplete, false);
+  assert.equal(state.missionProgress, 0);
+});
