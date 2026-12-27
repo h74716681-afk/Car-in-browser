@@ -76,7 +76,7 @@ async function boot(){
    requestAnimationFrame(animate);
    const dt=Math.min(clock.getDelta(),.033);
    const throttle=(keys.has("ArrowUp")||keys.has("KeyW")?1:0)-(keys.has("ArrowDown")||keys.has("KeyS")?1:0);
-   const steer=(keys.has("ArrowLeft")||keys.has("KeyA")?-1:0)+(keys.has("ArrowRight")||keys.has("KeyD")?1:0);
+   const steer=(keys.has("ArrowLeft")||keys.has("KeyA")?1:0)-(keys.has("ArrowRight")||keys.has("KeyD")?1:0);
    const braking=keys.has("Space");
    const handbrake=keys.has("ShiftLeft")||keys.has("ShiftRight");
    physicsAccumulator+=dt;
