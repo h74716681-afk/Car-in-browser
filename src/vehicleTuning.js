@@ -2,7 +2,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export function getDriveForce(throttle, speed) {
   const normalizedSpeed = Math.abs(speed);
-  const fade = normalizedSpeed <= 48 ? 1 : clamp(1 - (normalizedSpeed - 48) / 48, 0.28, 1);
+  const fade = normalizedSpeed <= 38 ? 1 : clamp(1 - (normalizedSpeed - 38) / 50, 0.28, 1);
   return clamp(throttle, -1, 1) * 42000 * fade;
 }
 
