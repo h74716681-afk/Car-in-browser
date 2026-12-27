@@ -26,17 +26,17 @@ const WHEEL_ANCHORS = [
   { x: -0.88, y: 0, z: -1.42, front: false, left: true },
   { x: 0.88, y: 0, z: -1.42, front: false, left: false },
 ] as const;
-const REST_LENGTH = 0.34;
+const REST_LENGTH = 0.45;
 const MAX_TRAVEL = 0.42;
 const RAY_LENGTH = REST_LENGTH + MAX_TRAVEL + 0.18;
 const SPRING_RATE = 17500;
 const DAMPER_RATE = 2100;
 const ANTI_ROLL = 5200;
 const TYRE_GRIP = 1.25;
-const ENGINE_FORCE = 7200;
+const ENGINE_FORCE = 10400;
 const BRAKE_FORCE = 10500;
 const MAX_STEER = 0.52;
-const DOWNFORCE = 42;
+const DOWNFORCE = 28;
 const AIR_STABILIZE = 3.2;
 
 function rotate(v: {x:number;y:number;z:number}, q: {x:number;y:number;z:number;w:number}) {
@@ -87,13 +87,13 @@ export class ArcadeVehicleController {
       const spring=calculateSuspensionForce(hit.compression,compressionVelocity,SPRING_RATE,DAMPER_RATE,28000);
       const normalForce=Math.max(0,spring+anti[i]);
       if(normalForce>0)this.body.addForceAtPoint(scale(up,normalForce),hit.point,true);
-      const steering=a.front?(input.steering>=0?ack.inner:ack.outer):0;
+      const isInner=input.steering>=0?!a.left:a.left;\n      const steering=a.front?(isInner?ack.inner:ack.outer):0;
       this.wheels[i].steering=steering;
       const wheelForward=rotate({x:Math.sin(steering),y:0,z:Math.cos(steering)},q);
       const wheelRight=rotate({x:Math.cos(steering),y:0,z:-Math.sin(steering)},q);
       const vLong=dot(wheelVelocity,wheelForward), vLat=dot(wheelVelocity,wheelRight);
       const grip=getWheelGrip(!a.front,input.handbrake,TYRE_GRIP)*normalForce;
-      let drive=input.throttle*ENGINE_FORCE/4;
+      const engineFade=Math.max(0.12,1-Math.abs(speed)/48);\n      let drive=input.throttle*ENGINE_FORCE*engineFade/4;
       if(input.brake)drive-=Math.sign(vLong)*Math.min(BRAKE_FORCE/4,Math.abs(vLong)*1800);
       if(input.handbrake&&!a.front)drive-=Math.sign(vLong)*Math.min(BRAKE_FORCE/3,Math.abs(vLong)*2400);
       const tyre=clampFrictionCircle(drive,-vLat*1850,grip);
