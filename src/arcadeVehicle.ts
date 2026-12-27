@@ -113,7 +113,7 @@ export class ArcadeVehicleController {
     // Gentle lateral damping prevents endless ice-like side-slip without overriding the rigid-body solver.
     if(grounded>0){
       const lateral=dot(lin,right);
-      this.body.addForce(scale(right,-lateral*90),true);
+      this.body.addForce(scale(right,-lateral*45),true);
     }
   }
 
