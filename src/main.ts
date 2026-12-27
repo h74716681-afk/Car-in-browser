@@ -4,6 +4,8 @@ import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
 import { createSeededRandom, getLodTier, quantizeAttributeValue } from "./worldRendering.js";
 import { createProceduralSurfaceMaps } from "./proceduralMaterials.js";
+import { getCameraShake } from "./cameraEffects.js";
+import { EngineAudio } from "./audioEngine.js";
 import "./style.css";
 
 const mount=document.querySelector<HTMLDivElement>("#game")!;
@@ -78,6 +80,7 @@ async function boot(){
  function toggleCamera(){mode=(mode+1)%2;cameraButton.textContent=mode?"CAMERA: HOOD":"CAMERA: CHASE";}
  cameraButton.addEventListener("click",toggleCamera);
  const forward=new THREE.Vector3(),velocity=new THREE.Vector3(),target=new THREE.Vector3(),look=new THREE.Vector3();
+ const audio=new EngineAudio();addEventListener("pointerdown",()=>void audio.unlock(),{once:true});addEventListener("keydown",()=>void audio.unlock(),{once:true});addEventListener("pagehide",()=>audio.dispose(),{once:true});
  const clock=new THREE.Clock();
  let physicsAccumulator=0;
  const physicsStep=1/240;
@@ -111,9 +114,11 @@ async function boot(){
    wheels.forEach((w,i)=>{w.rotation.x=vehicle.wheels[[2,0,3,1][i]].spin;});
    steeringPivots.forEach((pivot,i)=>{const wheel=vehicle.wheels[[2,0,3,1][i]];pivot.position.y=-wheel.compression;pivot.rotation.y=wheel.steering;});
    tailLamps.forEach(l=>{(l.material as THREE.MeshStandardMaterial).emissiveIntensity=(braking||handbrake)?3:0.45;});
-   speedEl.textContent=String(Math.round(Math.abs(driveSpeed)*3.6)).padStart(3,"0");
+   const speedKmh=Math.abs(driveSpeed)*3.6;speedEl.textContent=String(Math.round(speedKmh)).padStart(3,"0");
+   audio.update(speedKmh,Math.max(0,throttle),handbrake&&Math.abs(steer)>0);
    target.set(0,mode?2.15:5.3,mode?1:-10.5).applyQuaternion(car.quaternion).add(car.position);
    camera.position.lerp(target,mode?.35:1-Math.pow(.001,dt));
+   const shake=getCameraShake(speedKmh,handbrake&&Math.abs(steer)>0,clock.elapsedTime);camera.position.x+=shake.x;camera.position.y+=shake.y;camera.position.z+=shake.z;
    look.copy(car.position).add(mode?forward.clone().multiplyScalar(18):new THREE.Vector3(0,1.1,0));
    camera.lookAt(look);
    updateTreeLod(performance.now());
