@@ -56,6 +56,48 @@ const careerDistance=document.querySelector<HTMLElement>("#career-distance")!;
 const careerBestSpeed=document.querySelector<HTMLElement>("#career-best-speed")!;
 
 async function boot(){
+ let savedCareer=null;try{savedCareer=JSON.parse(localStorage.getItem("motorverse-career")||"null");}catch{savedCareer=null;}
+ const career=createCareerState(savedCareer);
+ let selectedGarageCarId=career.selectedCarId;
+ let careerSaveLast=0,careerUiLast=0;
+ const persistCareer=()=>localStorage.setItem("motorverse-career",JSON.stringify(career));
+ function updateCareerUI(){
+   careerMoney.textContent="₹"+career.money.toLocaleString("en-IN");
+   const mission=MISSIONS[career.missionIndex];
+   if(mission){
+     missionCount.textContent=String(mission.id).padStart(2,"0")+" / 100";
+     missionTitle.textContent=mission.title;
+     missionDescription.textContent=mission.description;
+     const progress=Math.min(mission.target,career.missionProgress);
+     const unit=mission.type==="speed"?"km/h":mission.type==="drift"||mission.type==="time"?"s":"m";
+     missionProgress.textContent=progress.toFixed(mission.type==="distance"||mission.type==="speed"?0:1)+" / "+mission.target+" "+unit;
+     missionProgressBar.style.width=(Math.min(1,progress/mission.target)*100)+"%";
+     missionReward.textContent="REWARD ₹"+mission.reward.toLocaleString("en-IN");
+     missionClaimButton.disabled=!career.missionComplete;
+     missionClaimButton.textContent=career.missionComplete?"CLAIM ₹"+mission.reward.toLocaleString("en-IN"):"MISSION IN PROGRESS";
+   }else{
+     missionCount.textContent="100 / 100";missionTitle.textContent="CAREER COMPLETE";missionDescription.textContent="You cleared every current mission. Keep driving and building your garage.";missionProgress.textContent="100 missions cleared";missionProgressBar.style.width="100%";missionReward.textContent="ALL REWARDS CLAIMED";missionClaimButton.disabled=true;missionClaimButton.textContent="CAREER COMPLETE";
+   }
+   const owned=new Set(career.ownedCars);
+   garageSelect.innerHTML=CAR_CATALOG.map(car=>'<option value="'+car.id+'">'+car.name+' · '+(owned.has(car.id)?"OWNED":"₹"+car.price.toLocaleString("en-IN"))+'</option>').join("");
+   garageSelect.value=selectedGarageCarId;
+   const selected=CAR_CATALOG.find(car=>car.id===selectedGarageCarId)||CAR_CATALOG[0];
+   const isOwned=owned.has(selected.id);
+   garageCarInfo.textContent=selected.className+" · POWER "+Math.round(selected.power*100)+" · GRIP "+Math.round(selected.grip*100)+" · HANDLING "+Math.round(selected.handling*100);
+   carBuyButton.textContent=isOwned?(career.selectedCarId===selected.id?"CURRENT CAR":"SELECT CAR"):"BUY ₹"+selected.price.toLocaleString("en-IN");
+   carBuyButton.disabled=!isOwned&&career.money<selected.price;
+   carSellButton.disabled=!isOwned||selected.id===CAR_CATALOG[0].id;
+   careerCompleted.textContent=career.completedMissions.length+" / 100";
+   careerDistance.textContent=(career.totalDistance/1000).toFixed(1)+" km";
+   careerBestSpeed.textContent=Math.round(career.bestSpeed)+" km/h";
+ }
+ careerButton.addEventListener("click",()=>{careerPanel.hidden=!careerPanel.hidden;settingsPanel.hidden=true;});
+ careerClose.addEventListener("click",()=>{careerPanel.hidden=true;});
+ missionClaimButton.addEventListener("click",()=>{if(claimMission(career)){persistCareer();updateCareerUI();garageStatus.textContent="Mission reward added to your wallet."; }});
+ garageSelect.addEventListener("change",()=>{selectedGarageCarId=garageSelect.value;updateCareerUI();});
+ carBuyButton.addEventListener("click",()=>{const selected=CAR_CATALOG.find(car=>car.id===selectedGarageCarId);if(!selected)return;if(career.ownedCars.includes(selected.id)){if(selectCar(career,selected.id)){persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent=selected.name+" selected.";}}else if(buyCar(career,selected.id)){persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent=selected.name+" purchased. Enjoy your new ride."; }else garageStatus.textContent="Not enough cash for this car.";updateCareerUI();});
+ carSellButton.addEventListener("click",()=>{const sold=sellCar(career,selectedGarageCarId);if(sold>0){const selected=CAR_CATALOG.find(car=>car.id===career.selectedCarId)||CAR_CATALOG[0];persistCareer();loadCarModel(selected.id);applyCarPerformance(selected);garageStatus.textContent="Car sold for ₹"+sold.toLocaleString("en-IN")+". ";selectedGarageCarId=career.selectedCarId;}else garageStatus.textContent="This car cannot be sold.";updateCareerUI();});
+ updateCareerUI();
  await RAPIER.init();
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bbbd0);scene.fog=new THREE.FogExp2(0x9bbbd0,.00155);const volumetricFogUniforms={time:{value:0},density:{value:.45}};
  const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,2400);
