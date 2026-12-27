@@ -54,7 +54,9 @@ addRoad(0,110,1500,18);addRoad(0,-110,1500,18);addRoad(110,0,18,1500);addRoad(-1
 const colliders:{x:number;z:number;w:number;d:number}[]=[];
 const buildingColors=[0x87949a,0xb2a99a,0x647b8a,0x9b8c80,0x718078,0xaaaeb0];
 const buildingGeo=new THREE.BoxGeometry(1,1,1);
-const windowMat=new THREE.MeshBasicMaterial({color:0x9ed6e8});\nconst windowBatch=new THREE.InstancedMesh(new THREE.BoxGeometry(2.8,3.2,.18),windowMat,24000);\nconst windowDummy=new THREE.Object3D();let windowCount=0;
+const windowMat=new THREE.MeshBasicMaterial({color:0x9ed6e8});
+const windowBatch=new THREE.InstancedMesh(new THREE.BoxGeometry(2.8,3.2,.18),windowMat,24000);
+const windowDummy=new THREE.Object3D();let windowCount=0;
 for(let x=-1320;x<=1320;x+=100)for(let z=-1320;z<=1320;z+=100){
  if(Math.abs(x%300)<55||Math.abs(z%300)<55||Math.hypot(x,z)<190||Math.hypot(x-165,z-190)<110)continue;
  if(random()<.17)continue;
