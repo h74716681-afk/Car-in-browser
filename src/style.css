@@ -73,3 +73,42 @@
 @media(hover:none),(max-width:900px){#career-button{top:58px;right:250px;padding:9px 10px;font-size:9px}#career-panel{top:108px;right:12px;max-height:72vh}}
 @media(max-width:520px){#career-button{top:58px;right:244px;padding:8px 8px;font-size:8px;letter-spacing:.06em}}
 @media(max-height:500px){#career-button{top:10px;right:248px}#career-panel{top:60px;max-height:82vh}}
+
+#map-button{pointer-events:auto;position:fixed;top:58px;right:414px;z-index:8;background:#0a1722e8;color:#fff;border:1px solid #8fd8ff88;border-radius:8px;padding:11px 14px;font-size:10px;letter-spacing:.12em}
+#world-interaction{position:fixed;z-index:18;left:50%;bottom:118px;transform:translateX(-50%);pointer-events:auto;border:1px solid #f5cb7b99;background:#152b36ed;color:#fff;border-radius:12px;padding:13px 20px;font-weight:900;letter-spacing:.1em;box-shadow:0 12px 40px #0009}
+#world-interaction[hidden]{display:none}
+#dealership-panel,#mission-panel,#world-map-panel{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(900px,calc(100vw - 28px));max-height:min(88vh,850px);overflow:auto;padding:20px;background:linear-gradient(145deg,#152635f7,#080f18fa);border:1px solid #8fd8ff77;border-radius:18px;box-shadow:0 24px 90px #000d;color:#f4f8fc;backdrop-filter:blur(24px)}
+#dealership-panel[hidden],#mission-panel[hidden],#world-map-panel[hidden]{display:none}
+#dealership-panel header,#mission-panel header,#world-map-panel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+#dealership-panel header strong,#mission-panel header strong,#world-map-panel header strong{display:block;font-size:16px;letter-spacing:.16em}
+#dealership-panel header small,#mission-panel header small,#world-map-panel header small{display:block;color:#8fd8ff;font-size:9px;letter-spacing:.2em;margin-top:5px}
+#dealership-close,#mission-close,#map-close{pointer-events:auto;border:1px solid #ffffff33;background:#ffffff12;color:white;border-radius:8px;width:36px;height:36px;font-size:22px}
+.dealer-subtitle{font-size:10px;letter-spacing:.16em;color:#ffca7a;margin:16px 0 10px;font-weight:900}
+.dealership-cars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.dealer-car-card{border:1px solid #ffffff20;background:linear-gradient(145deg,#ffffff0d,#07111c);border-radius:12px;padding:12px;min-width:0;cursor:pointer;transition:border-color .18s,transform .18s}
+.dealer-car-card.selected{border-color:#8fd8ff;box-shadow:0 0 0 1px #8fd8ff33,0 10px 28px #0006}
+.dealer-car-card:active{transform:scale(.98)}
+.dealer-car-swatch{height:50px;border-radius:8px;margin-bottom:9px;position:relative;background:linear-gradient(145deg,#ffffff22,transparent),var(--paint);border:1px solid #ffffff30;overflow:hidden}
+.dealer-car-swatch:before{content:"";position:absolute;width:58%;height:16px;left:21%;top:17px;border-radius:12px 16px 5px 5px;background:linear-gradient(180deg,#d8e9ef99,#26323b);box-shadow:0 8px 0 -3px #080d12}
+.dealer-car-card small{display:block;color:#8fa7b7;font-size:8px;letter-spacing:.14em}
+.dealer-car-card strong{display:block;font-size:12px;margin:4px 0}
+.dealer-car-card .dealer-price{color:#a7f4bd;font-size:11px;font-weight:900}
+.dealer-car-card .dealer-stats{font-size:9px;color:#b5c4ce;line-height:1.55;margin-top:6px}
+.dealer-car-card .dealer-owned{font-size:8px;color:#ffca7a;margin-top:7px;font-weight:900;letter-spacing:.1em}
+.dealer-selected{border-top:1px solid #ffffff1b;margin-top:16px;padding-top:12px}
+#garage-select{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+#garage-car-info{white-space:pre-line;margin:8px 0 12px;color:#c4d5df;font-size:12px;line-height:1.65}
+#dealership-panel .career-wallet{margin-bottom:10px}
+#dealership-panel .garage-actions{max-width:440px}
+#mission-panel{width:min(520px,calc(100vw - 28px))}
+.mission-contact-intro{font-size:12px;color:#b7c9d6;line-height:1.6;margin:10px 0 16px}
+#mission-panel #mission-claim{width:100%;pointer-events:auto;border:1px solid #a7f4bd66;background:#173e36;color:#fff;border-radius:9px;padding:13px;font-size:11px;font-weight:900;letter-spacing:.12em}
+#mission-panel #mission-claim:disabled{opacity:.48}
+#mission-contact-status{font-size:11px;color:#ffca7a;min-height:18px}
+#world-map-panel{width:min(1100px,calc(100vw - 24px));}
+#world-map{width:100%;height:auto;max-height:68vh;object-fit:contain;border:1px solid #ffffff22;border-radius:12px;background:#15232a}
+.map-legend{display:flex;flex-wrap:wrap;gap:18px;padding:12px 4px 0;color:#b7c9d6;font-size:10px;letter-spacing:.1em}
+#minimap{pointer-events:auto;cursor:pointer}
+@media(hover:none),(max-width:900px){#map-button{top:58px;right:244px;padding:9px 10px;font-size:9px}#world-interaction{bottom:145px;padding:11px 15px;font-size:10px}#dealership-panel,#mission-panel,#world-map-panel{padding:14px;max-height:90vh}.dealership-cars{grid-template-columns:repeat(2,minmax(0,1fr))}.dealer-car-swatch{height:42px}.map-legend{gap:10px;font-size:8px}}
+@media(max-width:520px){#map-button{right:236px;top:94px}#career-button{top:58px;right:244px}}
+@media(max-height:500px){#map-button{top:10px;right:248px}#world-interaction{bottom:75px}}
