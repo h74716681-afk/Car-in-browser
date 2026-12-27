@@ -337,6 +337,42 @@ async function boot(){
  let driveSpeed=0;
  let steeringAngle=0;
  const vehicle=new ArcadeVehicleController(world,rb);
+ const gltfLoader=new GLTFLoader();
+ const carModelCache=new Map<string,{root:THREE.Group;mixer:THREE.AnimationMixer|null}>();
+ let activeCarModel:THREE.Group|null=null;
+ let activeModelMixer:THREE.AnimationMixer|null=null;
+ function applyCarPerformance(carInfo:{power:number;grip:number;handling:number}){vehicle.setPerformance({power:carInfo.power,grip:carInfo.grip,handling:carInfo.handling});}
+ async function loadCarModel(carId:string){
+   const carInfo=CAR_CATALOG.find(item=>item.id===carId)||CAR_CATALOG[0];
+   try{
+     let cached=carModelCache.get(carId);
+     if(!cached){
+       const gltf=await gltfLoader.loadAsync(carInfo.model);
+       const modelRoot=gltf.scene;
+       const originalBounds=new THREE.Box3().setFromObject(modelRoot);
+       const originalSize=originalBounds.getSize(new THREE.Vector3());
+       const longest=Math.max(originalSize.x,originalSize.z);
+       if(longest<.01)throw new Error("Car model has invalid dimensions");
+       modelRoot.scale.setScalar(4.5/longest);
+       const scaledBounds=new THREE.Box3().setFromObject(modelRoot);
+       const center=scaledBounds.getCenter(new THREE.Vector3());
+       modelRoot.position.set(-center.x,-.43-scaledBounds.min.y+.025,-center.z);
+       modelRoot.traverse(object=>{const mesh=object as THREE.Mesh;if(!mesh.isMesh)return;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=true;const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];for(const material of materials){const physical=material as THREE.MeshStandardMaterial;if("envMapIntensity" in physical)physical.envMapIntensity=1.1;}});
+       const mixer=gltf.animations.length?new THREE.AnimationMixer(modelRoot):null;
+       if(mixer){const drive=gltf.animations.find(clip=>clip.name.toLowerCase().includes("drive"))||gltf.animations[0];mixer.clipAction(drive).play();}
+       cached={root:modelRoot,mixer};carModelCache.set(carId,cached);
+     }
+     if(activeCarModel&&activeCarModel.parent)activeCarModel.parent.remove(activeCarModel);
+     for(const child of car.children)if(child!==contactShadow)child.visible=false;
+     activeCarModel=cached.root;activeModelMixer=cached.mixer;car.add(activeCarModel);
+     garageStatus.textContent=carInfo.name+" 3D model loaded.";
+   }catch(error){
+     console.warn("Could not load external car model; keeping the built-in fallback.",error);
+     garageStatus.textContent="3D model host unavailable. Built-in car remains active.";
+   }
+ }
+ applyCarPerformance(CAR_CATALOG.find(item=>item.id===career.selectedCarId)||CAR_CATALOG[0]);
+ void loadCarModel(career.selectedCarId);
  let visualPitch=0;
  let visualRoll=0;
  function animate(){
