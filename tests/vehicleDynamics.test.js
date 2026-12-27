@@ -31,7 +31,8 @@ test("handbrake preserves forward momentum and permits more lateral slip", () =>
   assert.ok(handbrake.lateralSpeed > normal.lateralSpeed * 2);
 });
 
-\ntest("steering input stays correctly signed at forward speed", () => {
+
+test("steering input stays correctly signed at forward speed", () => {
   assert.ok(getSteeringState(-1, 24).yawRate < 0);
   assert.ok(getSteeringState(1, 24).yawRate > 0);
 });
