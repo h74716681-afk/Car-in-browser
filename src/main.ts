@@ -2,7 +2,7 @@ import * as THREE from "three";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { ArcadeVehicleController } from "./arcadeVehicle.js";
 import { isRoadCorridor } from "./worldPlacement.js";
-import { createSeededRandom } from "./worldRendering.js";
+import { createSeededRandom, getLodTier } from "./worldRendering.js";
 import "./style.css";
 
 const mount=document.querySelector<HTMLDivElement>("#game")!;
@@ -31,9 +31,13 @@ async function boot(){
  const unitBuilding=new THREE.BoxGeometry(1,1,1);const buildingDummy=new THREE.Object3D();
  buildingGroups.forEach((items,index)=>{if(!items.length)return;const batch=new THREE.InstancedMesh(unitBuilding,mats[index],items.length);items.forEach((item,i)=>{buildingDummy.position.set(item.x,item.h/2,item.z);buildingDummy.scale.set(item.w,item.h,item.d);buildingDummy.updateMatrix();batch.setMatrixAt(i,buildingDummy.matrix);});batch.instanceMatrix.needsUpdate=true;batch.castShadow=true;batch.receiveShadow=true;scene.add(batch);});
  const treeMat=new THREE.MeshStandardMaterial({color:0x28543b});const trunkMat=new THREE.MeshStandardMaterial({color:0x574333});
- const trunkBatch=new THREE.InstancedMesh(new THREE.CylinderGeometry(.3,.45,3,6),trunkMat,300);const canopyBatch=new THREE.InstancedMesh(new THREE.SphereGeometry(2.8,7,6),treeMat,300);const treeDummy=new THREE.Object3D();let treeCount=0;
- for(let i=0;i<300;i++){const x=(random()-.5)*1100,z=(random()-.5)*1100;if((Math.abs(x)<170&&Math.abs(z)<170)||isRoadCorridor(x,z,19))continue;treeDummy.position.set(x,1.5,z);treeDummy.scale.set(1,1,1);treeDummy.updateMatrix();trunkBatch.setMatrixAt(treeCount,treeDummy.matrix);treeDummy.position.set(x,4,z);treeDummy.scale.set(1,1,1);treeDummy.updateMatrix();canopyBatch.setMatrixAt(treeCount,treeDummy.matrix);treeCount++;const trunkBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,1.5,z));world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setFriction(.85),trunkBody);}
+ const trunkBatch=new THREE.InstancedMesh(new THREE.CylinderGeometry(.3,.45,3,6),trunkMat,300);const canopyBatch=new THREE.InstancedMesh(new THREE.SphereGeometry(2.8,7,6),treeMat,300);const treeDummy=new THREE.Object3D();const treePositions:Array<{x:number;z:number}>=[];let treeCount=0;
+ for(let i=0;i<300;i++){const x=(random()-.5)*1100,z=(random()-.5)*1100;if((Math.abs(x)<170&&Math.abs(z)<170)||isRoadCorridor(x,z,19))continue;treeDummy.position.set(x,1.5,z);treeDummy.scale.set(1,1,1);treeDummy.updateMatrix();trunkBatch.setMatrixAt(treeCount,treeDummy.matrix);treeDummy.position.set(x,4,z);treeDummy.scale.set(1,1,1);treeDummy.updateMatrix();canopyBatch.setMatrixAt(treeCount,treeDummy.matrix);treePositions.push({x,z});treeCount++;const trunkBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,1.5,z));world.createCollider(RAPIER.ColliderDesc.cylinder(1.5,.45).setFriction(.85),trunkBody);}
  trunkBatch.count=treeCount;canopyBatch.count=treeCount;trunkBatch.instanceMatrix.needsUpdate=true;canopyBatch.instanceMatrix.needsUpdate=true;trunkBatch.castShadow=true;canopyBatch.castShadow=true;scene.add(trunkBatch,canopyBatch);
+ const treeShape=new THREE.Shape();treeShape.moveTo(0,1);treeShape.lineTo(-.58,.48);treeShape.lineTo(-.25,.48);treeShape.lineTo(-.82,.12);treeShape.lineTo(-.32,.12);treeShape.lineTo(-.95,-.2);treeShape.lineTo(.95,-.2);treeShape.lineTo(.32,.12);treeShape.lineTo(.82,.12);treeShape.lineTo(.25,.48);treeShape.lineTo(.58,.48);treeShape.closePath();
+ const impostorBatch=new THREE.InstancedMesh(new THREE.ShapeGeometry(treeShape),new THREE.MeshBasicMaterial({color:0x28543b,side:THREE.DoubleSide}),300);impostorBatch.count=treeCount;scene.add(impostorBatch);
+ const lodDummy=new THREE.Object3D();const hiddenScale=new THREE.Vector3(0,0,0);let lastLodUpdate=0;
+ function updateTreeLod(now:number){if(now-lastLodUpdate<350)return;lastLodUpdate=now;for(let i=0;i<treeCount;i++){const p=treePositions[i];const dx=camera.position.x-p.x,dz=camera.position.z-p.z;const distance=Math.hypot(dx,dz);const far=getLodTier(distance,"medium")===2;lodDummy.position.set(p.x,1.5,p.z);lodDummy.scale.copy(far?hiddenScale:new THREE.Vector3(1,1,1));lodDummy.updateMatrix();trunkBatch.setMatrixAt(i,lodDummy.matrix);lodDummy.position.set(p.x,4,p.z);lodDummy.updateMatrix();canopyBatch.setMatrixAt(i,lodDummy.matrix);const showBillboard=far&&distance<650;lodDummy.position.set(p.x,3.5,p.z);lodDummy.rotation.set(0,Math.atan2(camera.position.x-p.x,camera.position.z-p.z),0);lodDummy.scale.set(showBillboard?8:0,showBillboard?9:0,1);lodDummy.updateMatrix();impostorBatch.setMatrixAt(i,lodDummy.matrix);}trunkBatch.instanceMatrix.needsUpdate=true;canopyBatch.instanceMatrix.needsUpdate=true;impostorBatch.instanceMatrix.needsUpdate=true;}
  const car=new THREE.Group();scene.add(car);const paint=new THREE.MeshStandardMaterial({color:0xb81724,metalness:.8,roughness:.25});const dark=new THREE.MeshStandardMaterial({color:0x101820,metalness:.3});const glass=new THREE.MeshPhysicalMaterial({color:0x162d3c,roughness:.1,transparent:true,opacity:.9});const body=new THREE.Mesh(new THREE.BoxGeometry(2.15,.62,4.35),paint);body.position.y=.82;body.castShadow=true;car.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.72,2.05),glass);cabin.position.set(0,1.43,-.25);car.add(cabin);const wheelGeo=new THREE.CylinderGeometry(.43,.43,.28,20);wheelGeo.rotateZ(Math.PI/2);const wheels:THREE.Mesh[]=[];const steeringPivots:THREE.Group[]=[];for(const x of [-1.12,1.12])for(const z of [-1.35,1.35]){const pivot=new THREE.Group();pivot.position.set(x,0,z);car.add(pivot);steeringPivots.push(pivot);const w=new THREE.Mesh(wheelGeo,dark);pivot.add(w);wheels.push(w);}
  const rimMat=new THREE.MeshStandardMaterial({color:0xb8c2ca,metalness:.85,roughness:.25});
  for(const w of wheels){const rim=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.295,16),rimMat);rim.rotation.z=Math.PI/2;w.add(rim);}
@@ -110,6 +114,7 @@ async function boot(){
    camera.position.lerp(target,mode?.35:1-Math.pow(.001,dt));
    look.copy(car.position).add(mode?forward.clone().multiplyScalar(18):new THREE.Vector3(0,1.1,0));
    camera.lookAt(look);
+   updateTreeLod(performance.now());
    renderer.render(scene,camera);
  }
  animate();
