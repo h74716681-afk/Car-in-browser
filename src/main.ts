@@ -597,7 +597,7 @@ composer.addPass(animePass);
    camera.lookAt(look);
    camera.updateMatrixWorld(true);
    updateWorldStreaming(performance.now(),renderDistance);
-   updateTreeLod(performance.now(),qualitySelect.value,renderDistance);cinematicPass.uniforms.uSpeed.value=Math.min(1,Math.max(0,(Math.abs(driveSpeed)-22)/55));const sunScreen=sun.position.clone().project(camera);cinematicPass.uniforms.uSun.value.set((sunScreen.x+1)*.5,(sunScreen.y+1)*.5);
+   updateTreeLod(performance.now(),activeQuality,renderDistance);cinematicPass.uniforms.uSpeed.value=Math.min(1,Math.max(0,(Math.abs(driveSpeed)-22)/55));const sunScreen=sun.position.clone().project(camera);cinematicPass.uniforms.uSun.value.set((sunScreen.x+1)*.5,(sunScreen.y+1)*.5);
    (caustics.material as THREE.ShaderMaterial).uniforms.time.value=clock.elapsedTime;waterShader.uniforms.uTime.value=clock.elapsedTime;cloudUniforms.time.value=clock.elapsedTime;windUniforms.time.value=clock.elapsedTime;volumetricFogUniforms.time.value=clock.elapsedTime;for(const rig of npcArmRigs){const root={x:rig.side*.36,y:1.36,z:.02};const wave=Math.sin(clock.elapsedTime*1.8+rig.index)*.12;const target={x:rig.side*.72,y:rig.side>0?1.9+wave:1.02,z:rig.side>0?.34:.12};const solved=solveTwoBoneIK(root,target,.58,.54,{x:rig.side*.2,y:0,z:1});const shoulder=new THREE.Vector3(root.x,root.y,root.z),elbow=new THREE.Vector3(solved.joint.x,solved.joint.y,solved.joint.z),wrist=new THREE.Vector3(solved.end.x,solved.end.y,solved.end.z);placeBone(rig.upper,shoulder,elbow);placeBone(rig.lower,elbow,wrist);}
    composer.render();
  }
