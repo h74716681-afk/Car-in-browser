@@ -11,3 +11,5 @@ export interface GraphicsPreset {
 }
 export declare const GRAPHICS_PRESETS: readonly GraphicsPresetName[];
 export declare function getGraphicsPreset(name: string): GraphicsPreset;
+
+export declare function getAdaptiveQuality(currentQuality: string, fps: number, lowFpsFrames?: number, highFpsFrames?: number): GraphicsPresetName;

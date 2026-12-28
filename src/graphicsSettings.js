@@ -11,3 +11,19 @@ const PRESETS = {
 export function getGraphicsPreset(name) {
   return PRESETS[name] ?? PRESETS.high;
 }
+
+const QUALITY_ORDER = ["low", "medium", "high", "ultra", "extreme"];
+
+export function getAdaptiveQuality(currentQuality, fps, lowFpsFrames = 0, highFpsFrames = 0) {
+  const currentIndex = QUALITY_ORDER.indexOf(currentQuality);
+  if (currentIndex < 0) return "medium";
+  if (!Number.isFinite(fps)) return currentQuality;
+
+  if (fps < 36 && lowFpsFrames >= 3) {
+    return QUALITY_ORDER[Math.max(0, currentIndex - 1)];
+  }
+  if (fps > 56 && highFpsFrames >= 8) {
+    return QUALITY_ORDER[Math.min(QUALITY_ORDER.length - 1, currentIndex + 1)];
+  }
+  return currentQuality;
+}
