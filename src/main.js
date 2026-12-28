@@ -9,7 +9,7 @@ scene.background = new THREE.Color(0x9db7ca);
 scene.fog = new THREE.FogExp2(0x9db7ca, 0.00165);
 const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 1800);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.45));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -21,7 +21,7 @@ mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe4f4ff, 0x52634b, 2.0));
 const sun = new THREE.DirectionalLight(0xffedcf, 3.1);
 sun.position.set(-180, 280, 100); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.left = -420; sun.shadow.camera.right = 420;
 sun.shadow.camera.top = 420; sun.shadow.camera.bottom = -420;
 sun.shadow.bias = -0.0002;
@@ -72,10 +72,10 @@ buildStrip("edge stripe R", samples, 10.18, 10.45, mats.line, 0.105);
 
 // Dashed centre markers are instanced for low draw-call overhead.
 const dashGeo = new THREE.BoxGeometry(0.18, 0.035, 5.2);
-const dashes = new THREE.InstancedMesh(dashGeo, mats.line, 400);
+const dashes = new THREE.InstancedMesh(dashGeo, mats.line, 320);
 const dummy = new THREE.Object3D();
-for (let i = 0; i < 400; i++) {
-  const p = sampleTrack(i * getTrackLength() / 400);
+for (let i = 0; i < 320; i++) {
+  const p = sampleTrack(i * getTrackLength() / 320);
   dummy.position.set(p.x, p.y + 0.12, p.z); dummy.rotation.y = Math.atan2(p.tangent.x, p.tangent.z);
   dummy.rotateX(-p.bank); dummy.updateMatrix(); dashes.setMatrixAt(i, dummy.matrix);
 }
@@ -99,11 +99,11 @@ scene.add(posts, rails);
 // Procedural low-poly terrain mounds and pine trees create scale without external assets.
 const terrainGeo = new THREE.ConeGeometry(1, 1, 7);
 const treeMat = new THREE.MeshStandardMaterial({ color: 0x345744, roughness: 1 });
-const trees = new THREE.InstancedMesh(terrainGeo, treeMat, 650);
+const trees = new THREE.InstancedMesh(terrainGeo, treeMat, 420);
 let seed = 8291;
 const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 let treeCount = 0;
-for (let i = 0; i < 1300 && treeCount < 650; i++) {
+for (let i = 0; i < 1000 && treeCount < 420; i++) {
   const p = sampleTrack(rand() * getTrackLength());
   const side = rand() < 0.5 ? -1 : 1, offset = 34 + rand() * 125;
   dummy.position.set(p.x + p.right.x * side * offset, p.y + (rand() * 2), p.z + p.right.z * side * offset);
@@ -120,6 +120,11 @@ for (let i = 0; i < 24; i++) {
   const board = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.5, 0.18), boardMat);
   board.position.y = 5; group.add(board);
   const label = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.08), mats.lamp); label.position.set(0, 5.2, 0.13); group.add(label);
+  const supportGeo = new THREE.BoxGeometry(0.16, 5.0, 0.16);
+  for (const x of [-1.62, 1.62]) {
+    const support = new THREE.Mesh(supportGeo, mats.rail);
+    support.position.set(x, 2.5, 0); support.castShadow = true; group.add(support);
+  }
   group.position.set(p.x + p.right.x * 28, p.y, p.z + p.right.z * 28);
   group.rotation.y = Math.atan2(-p.right.x, -p.right.z); scene.add(group);
 }
@@ -246,7 +251,7 @@ requestAnimationFrame(animate);
 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.45));
 });
 document.querySelector("#toast").classList.add("show");
 setTimeout(() => document.querySelector("#toast").classList.remove("show"), 3800);
