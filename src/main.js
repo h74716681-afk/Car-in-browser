@@ -45,7 +45,10 @@ function buildStrip(name, samples, left, right, material, yOffset = 0.05) {
   const positions = [], indices = [];
   for (let i = 0; i <= samples.length; i++) {
     const p = samples[i % samples.length], r = p.right;
-    for (const side of [left, right]) positions.push(p.x + r.x * side, p.y + yOffset, p.z + r.z * side);
+    for (const side of [left, right]) {
+      const bankHeight = side * Math.sin(p.bank || 0);
+      positions.push(p.x + r.x * side, p.y + yOffset + bankHeight, p.z + r.z * side);
+    }
   }
   for (let i = 0; i < samples.length; i++) {
     const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
