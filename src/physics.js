@@ -20,7 +20,7 @@ export function stepVehicle(state, input, dt) {
   const steer = clamp(input.steer || 0, -1, 1);
   const drift = !!input.drift && state.speed > 9;
   const boost = !!input.boost && state.boost > 2;
-  const maxSpeed = (boost ? 88.9 : 73.6); // 320 / 265 km/h
+  const maxSpeed = boost ? (320 / 3.6) : (265 / 3.6); // exact km/h caps
   const surface = Math.abs(state.lateral) > 12.2;
   const wall = Math.abs(state.lateral) > 20.2;
 
