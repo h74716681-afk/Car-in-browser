@@ -554,7 +554,7 @@ composer.addPass(animePass);
  function interactNearby(){if(!nearbyInteraction)return;if(nearbyInteraction.type==="dealership")openDealership();else openMissionGiver(nearbyInteraction.index);}
  function animate(){
    requestAnimationFrame(animate);
-   fpsFrames++;const fpsNow=performance.now();if(fpsNow-fpsLast>=500){const measuredFps=fpsFrames*1000/(fpsNow-fpsLast);if(!fpsCounter.hidden)fpsCounter.textContent="FPS: "+Math.round(measuredFps);fpsFrames=0;fpsLast=fpsNow;if(qualitySelect.value==="auto"){if(measuredFps<36){lowFpsStreak++;highFpsStreak=0;}else if(measuredFps>56){highFpsStreak++;lowFpsStreak=0;}else{lowFpsStreak=0;highFpsStreak=0;}const nextQuality=getAdaptiveQuality(activeQuality,measuredFps,lowFpsStreak,highFpsStreak);if(nextQuality!==activeQuality){activeQuality=nextQuality;applyGraphicsSettings("auto");}}}
+   fpsFrames++;const fpsNow=performance.now();if(fpsNow-fpsLast>=500){const measuredFps=fpsFrames*1000/(fpsNow-fpsLast);if(!fpsCounter.hidden)fpsCounter.textContent="FPS: "+Math.round(measuredFps);fpsFrames=0;fpsLast=fpsNow;if(qualitySelect.value==="auto"){if(measuredFps<36){lowFpsStreak++;highFpsStreak=0;}else if(measuredFps>56){highFpsStreak++;lowFpsStreak=0;}else{lowFpsStreak=0;highFpsStreak=0;}const nextQuality=getAdaptiveQuality(activeQuality,measuredFps,lowFpsStreak,highFpsStreak);if(nextQuality!==activeQuality){activeQuality=nextQuality;lowFpsStreak=0;highFpsStreak=0;applyGraphicsSettings("auto");}}}
    const dt=Math.min(clock.getDelta(),.033);
    activeModelMixer?.update(dt);
    tweenGroup.update(performance.now());
