@@ -1,22 +1,18 @@
 {
   "name": "chrome-motorverse",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc && vite build",
+    "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.14.0",
     "three": "^0.170.0",
-    "@tweenjs/tween.js": "^25.0.0"
-  },
-  "devDependencies": {
-    "@types/three": "^0.170.0",
-    "typescript": "^5.7.2",
     "vite": "^6.0.1"
-  }
+  },
+  "devDependencies": {}
 }
