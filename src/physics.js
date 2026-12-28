@@ -25,7 +25,7 @@ export function stepVehicle(state, input, dt) {
   const wall = Math.abs(state.lateral) > 20.2;
 
   let speed = state.speed;
-  const engine = throttle * (boost ? 17.5 : 13.5) * (1 - clamp(speed / maxSpeed, 0, 1) * 0.72);
+  const engine = throttle * (boost ? 25.5 : 22.5) * (1 - clamp(speed / maxSpeed, 0, 1) * 0.12);
   const braking = brake * (speed > 0 ? 29 : 8);
   const drag = 0.014 * speed + 0.0018 * speed * speed;
   const dirtLoss = surface ? 13 + speed * 0.12 : 0;
